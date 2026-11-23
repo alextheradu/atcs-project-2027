@@ -32,4 +32,4 @@ Owner receives an email and a push on a real device.
 
 ## Remaining for the checkpoint
 
-- [ ] Owner sets `RESEND_API_KEY`, `EMAIL_FROM` and production VAPID keys, then receives an email and a push on a real device.
+- [ ] Owner sets `RESEND_API_KEY` (or the `SMTP_*` settings), `EMAIL_FROM` and production VAPID keys, then receives an email and a push on a real device.

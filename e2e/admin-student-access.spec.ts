@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   const response = await page.request.get(`/api/dev-login?email=admin-student-access-${Date.now()}-${test.info().workerIndex}@example.test&role=ADMIN`);
@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test("admins can use student navigation, import courses and manage their own placement draft", async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/board$/);
+  await page.waitForURL(/\/board$/);
   const nav = page.getByRole("navigation", { name: "Main" });
   for (const item of ["Board", "Classes", "Students", "Admin"]) await expect(nav.getByRole("link", { name: new RegExp(`^${item}\\b`) })).toBeVisible();
   await page.locator('header button[aria-haspopup="true"]').click();
@@ -33,7 +33,7 @@ test("admins can use student navigation, import courses and manage their own pla
   await expect(page.getByRole("status").filter({ hasText: /Added \d+ courses?\./ })).toBeVisible();
 
   await page.goto("/pathways");
-  await expect(page).toHaveURL(/\/courses\?view=pathways$/);
+  await page.waitForURL(/\/courses\?view=pathways$/);
   await page.goto("/courses/chamber-choir");
   await page.getByRole("button", { name: "Ask for a placement review", exact: true }).click();
   await expect(page).toHaveURL(/\/appeals\/[^/]+$/);

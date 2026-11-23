@@ -28,7 +28,8 @@ RUN npx esbuild prisma/seed.ts --bundle --platform=node --format=esm --tsconfig=
 FROM node:22-bookworm-slim AS migrator
 WORKDIR /opt/migrate
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN npm init -y >/dev/null && npm i --no-audit --no-fund prisma@7.10.1 dotenv
+# Same effect override as package.json: Prisma 7.10.1 pins effect 3.20.0 (GHSA-7589-6fvf-x4pw).
+RUN npm init -y >/dev/null && npm pkg set overrides.effect=3.22.4 && npm i --no-audit --no-fund prisma@7.10.1 dotenv
 COPY prisma.config.ts ./
 COPY prisma ./prisma
 # Warm the schema engine download so the container does not need internet at start.

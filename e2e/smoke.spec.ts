@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { type Locator, type Page } from "@playwright/test";
 
 // Phase 11 smoke tests. Every account is synthetic and unique per run. Sign-in uses the
 // dev-only bypass, which returns 404 unless NODE_ENV is development or test and DEV_AUTH=true.
@@ -64,8 +65,10 @@ test("landing page asks for age before sign-in, and onboarding asks again", asyn
   // A fresh browser (no age cookie) signs in and has to confirm age inside onboarding.
   await page.context().clearCookies();
   await signIn(page, `smoke-age-${stamp()}@example.test`, "STUDENT", "&onboarding=1");
+  // The layout redirects while streaming, so the browser loads /onboarding as a second page. waitForURL waits
+  // for that page to load; a click before React hydrates it is lost (this test was flaky with toHaveURL).
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.waitForURL(/\/onboarding$/);
   await expect(page.getByRole("heading", { name: "What grade are you in?", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "9th", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Confirm that you are 13 or older." })).toBeVisible();

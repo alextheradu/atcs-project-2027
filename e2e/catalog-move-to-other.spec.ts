@@ -1,12 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("a course that fits no subject moves to Other Programs from the catalog list", async ({ page }) => {
   const response = await page.request.get(`/api/dev-login?email=move-other-${Date.now()}-${test.info().workerIndex}@example.test&role=COUNSELOR`);
   test.skip(response.status() === 404, "Requires DEV_AUTH=true outside production.");
   expect(response.ok()).toBeTruthy();
 
-  const slug = `synthetic-move-other-${Date.now()}`;
-  const name = `Synthetic move course ${Date.now()}`;
+  // Unique per worker too: parallel runs can start in the same millisecond, and slugs are unique.
+  const id = `${Date.now()}-${test.info().workerIndex}`;
+  const slug = `synthetic-move-other-${id}`;
+  const name = `Synthetic move course ${id}`;
   await page.goto("/admin/catalog/new");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Slug", { exact: true }).fill(slug);

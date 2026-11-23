@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("an admin deletes another account after typing its email", async ({ page }) => {
   const stamp = `${Date.now()}-${test.info().workerIndex}`;

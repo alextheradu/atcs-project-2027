@@ -17,8 +17,13 @@ export async function signInWithGoogle() {
   await signIn("google", { redirectTo: "/dashboard" });
 }
 
-export async function signOutAction() {
-  await signOut({ redirectTo: "/" });
+/**
+ * Ends the session without redirecting, so the client can load a fresh document. A redirect from a server action
+ * is a soft navigation: the hidden pages Next keeps for Back (the last student's Board, half-typed text) would stay
+ * in the tab. Computers at school are shared, so sign-out must not leave them behind.
+ */
+export async function endSession() {
+  await signOut({ redirect: false });
 }
 
 /** Step 1 of linking a second email: remember the intent, then send the user to Google's account chooser. */

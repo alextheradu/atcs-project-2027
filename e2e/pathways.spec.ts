@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { type Page } from "@playwright/test";
 
 // Pathways inside Classes: one subject's map at a time, drawn like the Program of Studies charts.
 
@@ -11,7 +12,7 @@ async function signIn(page: Page) {
 test("a student reads how levels work, switches maps, and opens a class", async ({ page }) => {
   await signIn(page);
   await page.goto("/pathways");
-  await expect(page).toHaveURL(/\/courses\?view=pathways$/);
+  await page.waitForURL(/\/courses\?view=pathways$/);
   await expect(page.getByRole("heading", { name: "How levels work" })).toBeVisible();
   await expect(page.getByText("Move up a level", { exact: true })).toBeVisible();
 

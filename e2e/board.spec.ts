@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { type Page } from "@playwright/test";
 
 // The Board: one plan per student, rows by subject, columns by grade. Accounts are synthetic and unique per run.
 
@@ -14,7 +15,7 @@ const cell = (page: Page, row: string, grade: number) => page.getByRole("group",
 test("a new student starts a board, fills a spot, and moves the class", async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/board$/);
+  await page.waitForURL(/\/board$/);
   await page.getByRole("button", { name: "Start your board", exact: true }).click();
   await expect(status(page)).toHaveText(/^0 of 120 credits\. \d+ empty spots left to graduate\.$/);
 
@@ -52,7 +53,7 @@ test("old plan links land on the board", async ({ page }) => {
   await expect(status(page)).toBeVisible();
   for (const path of ["/plans", "/dashboard", "/notifications", "/plans/doesnotexist123?tour=1"]) {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/board(\?tour=1)?$/);
+    await page.waitForURL(/\/board(\?tour=1)?$/);
   }
   await expect(page.getByRole("complementary", { name: "How the board works" })).toBeVisible();
 });

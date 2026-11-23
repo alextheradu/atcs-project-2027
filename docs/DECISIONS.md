@@ -2,6 +2,15 @@
 
 Settled choices and deviations from the original spec. Add a dated entry when you make a new one. Do not re-litigate without the owner.
 
+## 2026-11-23 (page state, sign-out, dependency security)
+
+- **Nothing above `{children}` is keyed by the route.** Next keeps up to 3 recent routes mounted but hidden (Activity) so Back restores search text and open folds. A key per pathname remounted every page. The entrance fade still replays because a CSS animation restarts when a hidden route is shown.
+- **Sign-out loads a fresh document.** Because hidden pages stay in the tab and computers at school are shared, `endSession()` signs out without redirecting and the client calls `location.replace("/")`. A failed request tells the user they are still signed in and offers a retry. When a session ends any other way (expiry, admin deletion), the sign-in page reloads itself once if the tab started on a signed-in page (`FreshDocument`).
+- **Next 16.4.6** (from 16.4.3) for seven advisories, among them cache poisoning of fallback shells under Cache Components and an SVG bypass in `/_next/image`. `eslint-config-next` matches.
+- **`effect` is overridden to 3.22.4** in `package.json` and in the Dockerfile's migrator stage. Prisma 7.10.1 pins 3.20.0 (GHSA-7589-6fvf-x4pw, ReDoS). Prisma's config loader does not use the affected API and only reads our own file, but the override clears the audit. Drop it when Prisma ships a newer pin.
+- **Browser tests import `test` and `expect` from `e2e/fixtures.ts`.** Next fires `load` before `hydrateRoot`, so a click right after `goto` could be lost. `HydrationMark` sets `html[data-hydrated]` and the fixture's `goto`, `reload` and `waitForURL` wait for it. Synthetic slugs and emails include the worker index.
+- **Local `AUTH_URL` is `http://localhost:3100`.** It said 3000 (Dokploy on this machine), so signing out in development landed on Dokploy's login page.
+
 ## 2026-11-18 (special cases and course length)
 
 - The Board's Special cases tab documents scheduling options with details outside the 2026-2027 Program of Studies. Existing catalog entries are linked where available. The tab is available before a student starts a plan.
@@ -231,3 +240,9 @@ Settled choices and deviations from the original spec. Add a dated entry when yo
 - **Admin delete is immediate.** `adminDeleteUser` skips the email step and the 14 days, because an admin acts on a checked request or removes a test or abusive account. Guards: admin only, the typed email must match on the server, never the admin's own account, never the last admin. The record is a completed `DeletionRequest` with `source: "admin"` and only an email hash.
 - **SMTP instead of Resend** (owner's choice). Any provider works, nothing ties the app to one vendor. `requireTLS` is on for every port except 465 (implicit TLS); `SMTP_REQUIRE_TLS=false` exists only for a local catcher such as Mailpit. Permanent failures are 5xx replies other than `EAUTH`; everything else retries on the existing backoff, up to five attempts.
 - **`nodemailer` 10 with an npm override.** Auth.js lists nodemailer `^7 || ^8` as an optional peer for its email sign-in provider, which this app does not use. Version 8 has open high-severity advisories with no fix, 10.3.1 has none, so `overrides` pins every copy to the root version. Remove the override once Auth.js widens its range.
+
+## 2026-11-23 (email through Resend or SMTP)
+
+- **Resend API or SMTP** (owner's choice, replaces "SMTP instead of Resend"). `emailProvider()` in `src/lib/notify/email.ts` picks the Resend API when `RESEND_API_KEY` is set, otherwise SMTP when `SMTP_HOST` is set, otherwise email is off. Both need `EMAIL_FROM`. Resend is called with `fetch`, no SDK, so there is no new dependency.
+- **Idempotency key per delivery.** Each Resend call sends `Idempotency-Key: notification-delivery/<id>`. A worker that times out after Resend accepted the email retries safely. Resend keeps keys for 24 hours, longer than the full retry schedule (about 7.5 hours).
+- **Errors keep only the status and Resend's error name** (`resend 422 validation_error`). The message can quote the recipient address, so it is never stored or logged.

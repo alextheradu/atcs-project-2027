@@ -25,6 +25,8 @@ const now = new Date("2027-01-01T00:00:00Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delete process.env.RESEND_API_KEY;
+  vi.unstubAllGlobals();
   process.env.SMTP_HOST = "smtp.example.com";
   process.env.SMTP_USER = "planner";
   process.env.SMTP_PASSWORD = "pw";
@@ -91,6 +93,45 @@ describe("email deliveries", () => {
     fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("EMAIL", { status: "SENT" }));
     expect(await processDelivery("d1", now)).toBeNull();
     expect(send.email).not.toHaveBeenCalled();
+  });
+});
+
+describe("email deliveries through the Resend API", () => {
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  let fetchMock: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    process.env.RESEND_API_KEY = "re_test";
+    fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  it("sends through Resend instead of SMTP when a key is set, keyed by the delivery", async () => {
+    fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("EMAIL"));
+    fetchMock.mockResolvedValue(reply(200, { id: "email_1" }));
+    expect(await processDelivery("d1", now)).toMatchObject({ status: "SENT" });
+    expect(send.email).not.toHaveBeenCalled();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer re_test", "Idempotency-Key": "notification-delivery/d1" });
+    expect(JSON.parse(init.body)).toMatchObject({ to: ["student@pascack.org"], subject: "Approved" });
+  });
+  it("retries a network failure", async () => {
+    fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("EMAIL"));
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    expect(await processDelivery("d1", now)).toMatchObject({ status: "PENDING", lastError: "resend send failed" });
+  });
+  it("records the status and error name, never the message", async () => {
+    fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("EMAIL"));
+    fetchMock.mockResolvedValue(reply(422, { statusCode: 422, name: "validation_error", message: "Invalid `to`: student@pascack.org" }));
+    const o = await processDelivery("d1", now);
+    expect(o?.lastError).toBe("resend 422 validation_error");
+    expect(JSON.stringify(fakeDb.notificationDelivery.update.mock.calls)).not.toContain("student@pascack.org");
+  });
+  it("needs a sender even with a key", async () => {
+    delete process.env.EMAIL_FROM;
+    fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("EMAIL"));
+    expect(await processDelivery("d1", now)).toMatchObject({ status: "FAILED", lastError: "email is not configured" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { type Page } from "@playwright/test";
 
 // Staff home. Accounts are synthetic and unique per run.
 
@@ -13,7 +14,7 @@ const views = (page: Page) => page.getByRole("navigation", { name: "Students vie
 test("a counselor lands on Students with review, gaps and demand", async ({ page }) => {
   await signIn(page, "COUNSELOR");
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/students$/);
+  await page.waitForURL(/\/students$/);
   for (const label of ["Needs a look", "Graduation gaps", "Course demand"]) {
     await expect(views(page).getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
   }
@@ -37,16 +38,16 @@ test("a supervisor sees only placement reviews", async ({ page }) => {
 test("old staff pages redirect, and hidden admin tabs stay refused", async ({ page }) => {
   await signIn(page, "COUNSELOR");
   await page.goto("/counselor");
-  await expect(page).toHaveURL(/\/students$/);
+  await page.waitForURL(/\/students$/);
   await page.goto("/board");
-  await expect(page).toHaveURL(/\/students$/);
+  await page.waitForURL(/\/students$/);
   // The app shell streams, so a refusal shows the not-found page rather than a 404 status.
   await page.goto("/admin/rules");
   await expect(page.getByRole("heading", { name: "This page is out of reach." })).toBeVisible();
 
   await signIn(page, "SUPERVISOR", "&dept=MATH");
   await page.goto("/review");
-  await expect(page).toHaveURL(/\/students$/);
+  await page.waitForURL(/\/students$/);
   await page.goto("/admin/catalog");
   await expect(page.getByRole("heading", { name: "This page is out of reach." })).toBeVisible();
 });

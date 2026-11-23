@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FreshDocument } from "@/components/fresh-document";
 import { MiniBoard } from "@/components/landing/mini-board";
 import { SignInCard } from "@/components/sign-in-card";
 import { getCurrentUser } from "@/lib/auth";
@@ -52,6 +53,7 @@ export default function Home() {
       <Suspense>
         <RedirectIfSignedIn />
       </Suspense>
+      <FreshDocument />
 
       <a href="#content" className="skip-link">Skip to content</a>
       <header className={`${FRAME} flex min-h-16 flex-wrap items-center justify-between gap-x-4`}>

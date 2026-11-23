@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { emailOutcome, pushOutcome, type EmailResult, type Outcome, type PushResult } from "./outcome";
 import { isAllowedPushEndpoint } from "./endpoint";
 import { pushPayload, redactEmail } from "./policy";
-import { isPermanentSmtpError, smtpConfig, type SmtpConfig } from "./smtp";
+import { emailProvider } from "./email";
+import { isPermanentResendError, resendErrorLabel, resendRequest, type ResendConfig } from "./resend";
+import { isPermanentSmtpError, type SmtpConfig } from "./smtp";
 
 const BATCH = 50;
 /** A claimed delivery that is not finished within this long becomes available again. */
@@ -43,15 +45,33 @@ function transportFor(cfg: SmtpConfig): Transporter {
   return mailer.transport;
 }
 
-async function sendEmail(to: string, n: { title: string; body: string; url: string | null }): Promise<EmailResult> {
-  const cfg = smtpConfig(process.env);
-  if (!cfg) return { ok: false, permanent: true, error: "email is not configured" };
+async function sendEmail(deliveryId: string, to: string, n: { title: string; body: string; url: string | null }): Promise<EmailResult> {
+  const provider = emailProvider(process.env);
+  if (!provider) return { ok: false, permanent: true, error: "email is not configured" };
   const link = n.url && appUrl() ? `\n\nOpen it: ${appUrl()}${n.url}` : "";
+  const text = `${n.body}${link}\n\nThis is an unofficial student planning tool. Change which emails you get in Settings.`;
+  if (provider.kind === "resend") return sendWithResend(provider, deliveryId, { to, subject: n.title, text });
+  return sendWithSmtp(provider, { to, subject: n.title, text });
+}
+
+async function sendWithResend(cfg: ResendConfig, deliveryId: string, msg: { to: string; subject: string; text: string }): Promise<EmailResult> {
+  const { url, init } = resendRequest(cfg, msg, deliveryId);
+  let res: Response;
   try {
-    const info = await transportFor(cfg).sendMail({
-      from: cfg.from, to, subject: n.title,
-      text: `${n.body}${link}\n\nThis is an unofficial student planning tool. Change which emails you get in Settings.`,
-    });
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  } catch {
+    // Network failure or timeout. The idempotency key makes the retry safe even if Resend got it.
+    return { ok: false, permanent: false, error: "resend send failed" };
+  }
+  if (res.ok) return { ok: true };
+  const body: unknown = await res.json().catch(() => null);
+  const name = body && typeof body === "object" ? (body as { name?: unknown }).name : undefined;
+  return { ok: false, permanent: isPermanentResendError(res.status, typeof name === "string" ? name : undefined), error: resendErrorLabel(res.status, body) };
+}
+
+async function sendWithSmtp(cfg: SmtpConfig, msg: { to: string; subject: string; text: string }): Promise<EmailResult> {
+  try {
+    const info = await transportFor(cfg).sendMail({ from: cfg.from, ...msg });
     if (info.rejected?.length) return { ok: false, permanent: true, error: "recipient rejected" };
     return { ok: true };
   } catch (e) {
@@ -101,7 +121,7 @@ export async function processDelivery(id: string, now = new Date()): Promise<Out
 
   let outcome: Outcome;
   if (d.channel === "EMAIL") {
-    outcome = emailOutcome(attempts, await sendEmail(n.user.email, n), now);
+    outcome = emailOutcome(attempts, await sendEmail(id, n.user.email, n), now);
     // Logs never carry a full address.
     if (outcome.status !== "SENT") console.warn(`email delivery ${id} to ${redactEmail(n.user.email)}: ${outcome.status}`);
   } else {

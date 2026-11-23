@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("an unmatched URL returns the custom 404 and a working home link", async ({ page }) => {
   const response = await page.goto("/this-page-does-not-exist");

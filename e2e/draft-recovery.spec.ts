@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const email = "draft-recovery-admin@example.test";
 test.beforeEach(async ({ page }) => {
@@ -24,7 +24,7 @@ test("a reload restores edits, validation failures keep them, and successful sav
   await page.reload();
   await expect(description).toHaveValue("An unfinished description kept across releases.");
   // Persist a valid synthetic course, then clean it up through the guarded UI.
-  const slug = `synthetic-recovery-${Date.now()}`;
+  const slug = `synthetic-recovery-${Date.now()}-${test.info().workerIndex}`;
   await page.getByLabel("Slug", { exact: true }).fill(slug);
   await page.getByLabel("9", { exact: true }).check();
   await page.getByRole("button", { name: "Create course", exact: true }).click();
@@ -87,7 +87,7 @@ test("an interrupted planner change survives reload without duplicating a saved 
 test("typing during a save remains recoverable after that save finishes", async ({ page }) => {
   await page.goto("/admin/catalog/new");
   await page.getByLabel("Name", { exact: true }).fill("Synthetic save revision course");
-  await page.getByLabel("Slug", { exact: true }).fill(`synthetic-save-revision-${Date.now()}`);
+  await page.getByLabel("Slug", { exact: true }).fill(`synthetic-save-revision-${Date.now()}-${test.info().workerIndex}`);
   await page.getByRole("button", { name: "Create course", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/catalog\/(?!new)[^/]+$/);
   const description = page.getByRole("textbox", { name: "Description", exact: true });

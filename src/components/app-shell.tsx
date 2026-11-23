@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { signOutAction } from "@/lib/account/actions";
+import { endSession } from "@/lib/account/actions";
 import { cn } from "@/lib/utils";
 
 interface ShellProps {
@@ -33,6 +33,31 @@ function Count({ n }: { n?: number }) {
     <>
       <span aria-hidden className="num text-[12px] font-medium text-muted">{n > 99 ? "99+" : n}</span>
       <span className="sr-only">, {n} waiting</span>
+    </>
+  );
+}
+
+/**
+ * Ends the session, then loads a fresh document with `location.replace`. Next keeps recent pages mounted but
+ * hidden for Back, and computers at school are shared, so a soft navigation would leave the last student's pages
+ * and half-typed text in the tab. If the request fails the user stays signed in and is told so, with a retry.
+ */
+function SignOutButton() {
+  const [state, setState] = useState<"idle" | "pending" | "failed">("idle");
+  return (
+    <>
+      <button
+        type="button"
+        disabled={state === "pending"}
+        onClick={() => {
+          setState("pending");
+          endSession().then(() => window.location.replace("/"), () => setState("failed"));
+        }}
+        className="flex h-10 w-full items-center rounded-[10px] px-3 text-left text-[14px] text-muted transition-colors hover:bg-fill-3 hover:text-fg disabled:opacity-60"
+      >
+        {state === "failed" ? "Try signing out again" : "Sign out"}
+      </button>
+      {state === "failed" && <p role="alert" className="px-3 pb-1.5 text-[13px] text-red">Could not sign out. You are still signed in. Check your connection.</p>}
     </>
   );
 }
@@ -86,11 +111,7 @@ function NameMenu({ user, menu }: Pick<ShellProps, "user" | "menu">) {
               </li>
             ))}
             <li>
-              <form action={signOutAction}>
-                <button type="submit" className="flex h-10 w-full items-center rounded-[10px] px-3 text-left text-[14px] text-muted transition-colors hover:bg-fill-3 hover:text-fg">
-                  Sign out
-                </button>
-              </form>
+              <SignOutButton />
             </li>
           </ul>
         </div>
@@ -100,7 +121,6 @@ function NameMenu({ user, menu }: Pick<ShellProps, "user" | "menu">) {
 }
 
 export function AppShell({ nav, menu, home, user, children }: ShellProps) {
-  const pathname = usePathname();
   const isActive = useIsActive();
 
   return (
@@ -160,9 +180,11 @@ export function AppShell({ nav, menu, home, user, children }: ShellProps) {
         })}
       </nav>
 
+      {/* No key on main: a key per path would remount every page and throw away the routes Next keeps hidden
+          for Back (search text, open folds). The entrance fade still replays, since a CSS animation restarts
+          when a hidden route goes from display: none to shown. */}
       <main
         id="content"
-        key={pathname}
         className="page-enter mx-auto max-w-[1280px] px-4 pb-28 pt-6 md:px-8 md:pb-16 md:pt-8"
       >
         {children}

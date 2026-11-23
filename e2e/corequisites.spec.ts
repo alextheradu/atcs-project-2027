@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("co-requisite timing survives draft recovery, saving and reloading", async ({ page }) => {
   const response = await page.request.get("/api/dev-login?email=corequisite-admin@example.test&role=ADMIN");
@@ -7,7 +7,7 @@ test("co-requisite timing survives draft recovery, saving and reloading", async 
 
   await page.goto("/admin/catalog/new");
   await page.getByLabel("Name", { exact: true }).fill("Synthetic co-requisite course");
-  const slug = `synthetic-corequisite-${Date.now()}`;
+  const slug = `synthetic-corequisite-${Date.now()}-${test.info().workerIndex}`;
   await page.getByLabel("Slug", { exact: true }).fill(slug);
   await page.getByLabel("11", { exact: true }).check();
   await page.getByRole("button", { name: "Create course", exact: true }).click();

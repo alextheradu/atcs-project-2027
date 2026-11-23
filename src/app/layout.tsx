@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { fontVariables } from "./fonts";
 import "./globals.css";
+import { HydrationMark } from "@/components/hydration-mark";
 import { PwaRegister } from "@/components/pwa-register";
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export const viewport: Viewport = { themeColor: "#161616" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${fontVariables} antialiased`}>
-      <body className="min-h-screen">{children}<PwaRegister /></body>
+      <body className="min-h-screen">{children}<PwaRegister /><HydrationMark /></body>
     </html>
   );
 }
