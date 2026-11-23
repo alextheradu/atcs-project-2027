@@ -161,15 +161,21 @@ export function ImportFlow({ plans, courses, aliases }: Props) {
       {tab === "pdf" ? (
         <>
           {!parsed && (
-            <section className="rounded-[14px] px-6 py-12 text-center shadow-[inset_0_0_0_1.5px_var(--line-strong)]">
-              <p className="text-[15px] font-semibold">Your transcript PDF</p>
-              <p className="mx-auto mt-1 flex max-w-[52ch] items-center justify-center gap-1.5 text-[14px] leading-relaxed text-muted">
-                Read in this browser tab. Never uploaded.
-                <Hint label="About reading your transcript">Your name, ID and birth date are never read or saved. You review every course before anything is added.</Hint>
-              </p>
-              <input ref={input} type="file" accept="application/pdf" className="sr-only" id="pdf" onChange={(e) => onFile(e.target.files?.[0])} />
-              <label htmlFor="pdf" className="btn btn-primary mt-5 cursor-pointer">{busy ? "Reading" : "Choose a PDF"}</label>
-            </section>
+            <>
+              <div className="soft px-4 py-3 text-[13px] leading-relaxed">
+                <span className="font-semibold text-fg">Transferring from another school?</span>
+                {" "}This tool is a starting point, not a final record. Course names and credit values vary between districts, so some matches may be off. Confirm everything with your counselor before relying on these results.
+              </div>
+              <section className="rounded-[14px] px-6 py-12 text-center shadow-[inset_0_0_0_1.5px_var(--line-strong)]">
+                <p className="text-[15px] font-semibold">Your transcript PDF</p>
+                <p className="mx-auto mt-1 flex max-w-[52ch] items-center justify-center gap-1.5 text-[14px] leading-relaxed text-muted">
+                  Read in this browser tab. Never uploaded.
+                  <Hint label="About reading your transcript">Your name, ID and birth date are never read or saved. You review every course before anything is added.</Hint>
+                </p>
+                <input ref={input} type="file" accept="application/pdf" className="sr-only" id="pdf" onChange={(e) => onFile(e.target.files?.[0])} />
+                <label htmlFor="pdf" className="btn btn-primary mt-5 cursor-pointer">{busy ? "Reading" : "Choose a PDF"}</label>
+              </section>
+            </>
           )}
 
           {parsed && (
