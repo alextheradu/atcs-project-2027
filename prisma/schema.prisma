@@ -263,7 +263,8 @@ model Session {
   userId       String
   expires      DateTime
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushSubscriptions PushSubscription[]
 
   @@index([userId])
 }
@@ -280,6 +281,9 @@ model LinkedEmail {
   id         String    @id @default(cuid())
   userId     String
   email      String    @unique
+  // The Google account (Account.providerAccountId) this address signs in with, so Unlink can remove
+  // that sign-in too. Null on rows linked before this column existed.
+  providerAccountId String?
   verifiedAt DateTime?
   createdAt  DateTime  @default(now())
 
@@ -680,12 +684,17 @@ model PushSubscription {
   p256dh     String
   auth       String
   userAgent  String?
+  // The session that turned push on in this browser. When that session ends (sign-out, expiry,
+  // revocation) the row goes with it, so a shared browser stops getting the last user's messages.
+  sessionId  String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([sessionId])
 }
 
 // ---------- privacy and audit ----------

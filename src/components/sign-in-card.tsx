@@ -9,6 +9,7 @@ import { answerAge } from "@/lib/onboarding/actions";
 const ERRORS: Record<string, string> = {
   domain_not_allowed: "That email domain is not allowed yet. Use your school Google account.",
   invite_required: "Sign-up is invite only right now. Ask an admin for an invite.",
+  account_unlinked: "That Google account is no longer linked to an account here. Sign in with your main school account.",
   email_not_verified: "Google says that email is not verified.",
   age_required: "Tell us if you are 13 or older first.",
   rate_limited: "Too many attempts. Wait a few minutes and try again.",

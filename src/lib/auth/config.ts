@@ -5,30 +5,18 @@ import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
 import { createAdapter } from "./adapter";
+import { currentSession } from "./current-session";
 import { decideSignIn } from "./signin-decision";
 import { LINK_INTENT_COOKIE, verifyLinkIntent } from "./link-intent";
 import { applyToExistingUser } from "./apply";
 import { evaluateSignIn, normalizeEmail, type Department, type Role } from "./policy";
 import { findUserByAnyEmail, loadPolicyInput } from "./service";
 
-const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
-
 async function readLinkIntent() {
   const token = (await cookies()).get(LINK_INTENT_COOKIE)?.value;
   const secret = process.env.AUTH_SECRET;
   if (!token || !secret) return null;
   return verifyLinkIntent(token, secret);
-}
-
-async function currentSessionUserId(): Promise<string | null> {
-  const jar = await cookies();
-  for (const name of SESSION_COOKIES) {
-    const token = jar.get(name)?.value;
-    if (!token) continue;
-    const s = await db.session.findUnique({ where: { sessionToken: token } });
-    if (s && s.expires > new Date()) return s.userId;
-  }
-  return null;
 }
 
 async function clientKey(): Promise<string> {
@@ -65,7 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             });
             return a ? { userId: a.userId } : null;
           },
-          sessionUserId: currentSessionUserId,
+          sessionUserId: async () => (await currentSession())?.userId ?? null,
           linkIntent: readLinkIntent,
           userByEmail: findUserByAnyEmail,
           policy: async () => evaluateSignIn(await loadPolicyInput(email, verified)),
@@ -82,7 +70,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    async linkAccount({ user, profile }) {
+    async linkAccount({ user, account, profile }) {
       const intent = await readLinkIntent();
       if (!intent || intent.userId !== user.id || !profile?.email) return;
       const email = normalizeEmail(profile.email);
@@ -91,7 +79,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       await db.$transaction(async (tx) => {
         await tx.linkedEmail.upsert({
           where: { email },
-          create: { userId: user.id!, email, verifiedAt: new Date() },
+          // Remember which Google account this address is, so Unlink can remove its sign-in too.
+          create: { userId: user.id!, email, providerAccountId: account.providerAccountId, verifiedAt: new Date() },
           update: {},
         });
         await writeAudit(

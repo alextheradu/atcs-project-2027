@@ -6,7 +6,7 @@ import { DEPARTMENTS } from "@/lib/admin/schemas";
 import { writeAudit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CSV_COLUMNS, courseToRow, parseCsv, rowToCourseInput, serializeCsv, type CourseRecord } from "./csv";
+import { CSV_COLUMNS, courseToRow, indexHeader, parseCsv, rowToCourseInput, serializeCsv, type CourseRecord } from "./csv";
 import { normalizeTitle } from "./normalize";
 import { aliasSchema, courseInputSchema, type CourseInput } from "./schemas";
 
@@ -242,13 +242,15 @@ export async function importCatalogCsv(csv: unknown): Promise<ActionResult<{ cre
   if (table.length < 2) return fail("The file has no rows.");
   if (table.length - 1 > MAX_CSV_ROWS) return fail(`Too many rows (${MAX_CSV_ROWS} max).`);
   const [header, ...rows] = table;
+  const columns = indexHeader(header);
+  if (!columns.ok) return fail(columns.error);
 
   const errors: string[] = [];
   const valid: CourseRecord[] = [];
   const seen = new Set<string>();
   rows.forEach((row, i) => {
     const line = i + 2;
-    const r = rowToCourseInput(header, row);
+    const r = rowToCourseInput(columns.value, row);
     if (!r.ok) return void errors.push(`Row ${line}: ${r.error}`);
     const p = courseInputSchema.safeParse(r.value);
     if (!p.success) return void errors.push(`Row ${line}: ${p.error.issues[0]?.path.join(".")} ${p.error.issues[0]?.message}`);

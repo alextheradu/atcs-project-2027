@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDraftStore, draftKey } from "./store";
+import { clearDrafts, createDraftStore, draftKey } from "./store";
 
 function setup() {
   const data = new Map<string, string>();
@@ -74,5 +74,41 @@ describe("editor recovery", () => {
     const store = createDraftStore(() => { throw new Error("blocked"); }, "course", "original");
     store.set("draft");
     expect(store.getSnapshot()).toMatchObject({ value: "draft", dirty: true, unavailable: true });
+  });
+});
+
+describe("clearing drafts on a shared computer", () => {
+  function tab(entries: Record<string, string>) {
+    const data = new Map(Object.entries(entries));
+    return {
+      data,
+      storage: () => ({
+        get length() { return data.size; },
+        key: (i: number) => [...data.keys()][i] ?? null,
+        removeItem: (k: string) => void data.delete(k),
+      }),
+    };
+  }
+  const a = draftKey("userA", "appeal:1:answers");
+  const a2 = draftKey("userA", "appeal:1:grade");
+  const b = draftKey("userB", "settings:notifications");
+
+  it("removes every draft at sign-out and leaves other keys alone", () => {
+    const t = tab({ [a]: "x", [a2]: "y", [b]: "z", theme: "dark" });
+    clearDrafts(t.storage);
+    expect([...t.data.keys()]).toEqual(["theme"]);
+  });
+  it("keeps only the signed-in user's drafts when asked to", () => {
+    const t = tab({ [a]: "x", [a2]: "y", [b]: "z" });
+    clearDrafts(t.storage, "userB");
+    expect([...t.data.keys()]).toEqual([b]);
+  });
+  it("does not keep a user whose id only starts the same", () => {
+    const t = tab({ [draftKey("userBB", "r")]: "x", [b]: "z" });
+    clearDrafts(t.storage, "userB");
+    expect([...t.data.keys()]).toEqual([b]);
+  });
+  it("does nothing when storage is blocked", () => {
+    expect(() => clearDrafts(() => { throw new Error("blocked"); })).not.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseToRow, parseCsv, rowToCourseInput, serializeCsv, CSV_COLUMNS, type CourseRecord } from "./csv";
+import { courseToRow, indexHeader, parseCsv, rowToCourseInput, serializeCsv, CSV_COLUMNS, MAX_CSV_HEADER_COLUMNS, type CourseRecord } from "./csv";
 import { courseInputSchema } from "./schemas";
 
 const sample: CourseRecord = {
@@ -84,5 +84,33 @@ describe("course rows", () => {
   it("rejects a header with missing columns", () => {
     const res = rowToCourseInput(["slug", "name"], ["a", "b"]);
     expect(res.ok).toBe(false);
+  });
+});
+
+describe("header indexing", () => {
+  it("refuses a header with far more columns than the catalog has", () => {
+    const wide = [...Array.from({ length: MAX_CSV_HEADER_COLUMNS }, () => ""), ...CSV_COLUMNS];
+    expect(indexHeader(wide)).toEqual({ ok: false, error: `Too many columns (${MAX_CSV_HEADER_COLUMNS} max).` });
+    expect(rowToCourseInput(wide, [","]).ok).toBe(false);
+  });
+  it("allows a few extra columns and reads cells by column name, in any order", () => {
+    const header = ["notes", ...[...CSV_COLUMNS].reverse()];
+    const indexed = indexHeader(header);
+    expect(indexed.ok).toBe(true);
+    if (!indexed.ok) return;
+    const row = ["ignored", ...courseToRow({ ...sample, slug: "reordered" }).reverse()];
+    const res = rowToCourseInput(indexed.value, row);
+    expect(res.ok && res.value.slug).toBe("reordered");
+  });
+  it("names the missing column", () => {
+    expect(indexHeader(["slug", "name"])).toEqual({ ok: false, error: "Missing column: department" });
+  });
+  it("stays fast on the widest header and the most rows the importer accepts", () => {
+    const header = [...Array.from({ length: MAX_CSV_HEADER_COLUMNS - CSV_COLUMNS.length }, () => ""), ...CSV_COLUMNS];
+    const indexed = indexHeader(header);
+    if (!indexed.ok) throw new Error(indexed.error);
+    const started = performance.now();
+    for (let i = 0; i < 1000; i++) rowToCourseInput(indexed.value, ["", ""]);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

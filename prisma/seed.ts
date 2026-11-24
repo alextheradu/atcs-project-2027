@@ -30,6 +30,9 @@ interface CourseSeed {
  */
 const RULES_SEED = "seed.rules.v1";
 
+/** Marks that the default signup domain was seeded. After that, admins own the allowlist. */
+const DOMAINS_SEED = "seed.domains.v1";
+
 async function seedRules(): Promise<string> {
   if (await db.appSetting.findUnique({ where: { key: RULES_SEED } })) return "rules already seeded";
   const bySlug = new Map((await db.course.findMany({ select: { id: true, slug: true, rules: true } })).map((c) => [c.slug, c]));
@@ -69,11 +72,18 @@ async function main() {
   await db.appSetting.upsert({ where: { key: "signupMode" }, create: { key: "signupMode", value: mode }, update: {} });
 
   // Staff and current students. The four sending-district domains are added later by an admin.
-  await db.allowedDomain.upsert({
-    where: { domain: "pascack.org" },
-    create: { domain: "pascack.org", cohort: "CURRENT", label: "Pascack students and staff" },
-    update: {},
-  });
+  // Seeded once: this runs on every container start, and must not bring the domain back after an admin
+  // removed it from the signup allowlist.
+  if (!(await db.appSetting.findUnique({ where: { key: DOMAINS_SEED } }))) {
+    await db.$transaction([
+      db.allowedDomain.upsert({
+        where: { domain: "pascack.org" },
+        create: { domain: "pascack.org", cohort: "CURRENT", label: "Pascack students and staff" },
+        update: {},
+      }),
+      db.appSetting.create({ data: { key: DOMAINS_SEED, value: new Date().toISOString() } }),
+    ]);
+  }
 
   for (const r of read<{ kind: never; label: string; requiredCredits: number; notes: string }[]>("requirements.json")) {
     await db.requirementRule.upsert({ where: { kind: r.kind }, create: r, update: {} });

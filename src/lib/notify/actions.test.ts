@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/guards";
 
-const state = vi.hoisted(() => ({ user: null as unknown }));
+const state = vi.hoisted(() => ({ user: null as unknown, session: null as { id: string; userId: string } | null }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
     const { UnauthenticatedError } = await import("@/lib/auth/guards");
@@ -9,6 +9,7 @@ vi.mock("@/lib/auth", () => ({
     return state.user;
   },
 }));
+vi.mock("@/lib/auth/current-session", () => ({ currentSession: async () => state.session }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const fakeDb = vi.hoisted(() => {
   const db = {
@@ -28,6 +29,7 @@ const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "p".r
 beforeEach(() => {
   vi.clearAllMocks();
   state.user = { id: "u1", role: "STUDENT", departments: [], email: "u@x.org", name: null };
+  state.session = { id: "s1", userId: "u1" };
   fakeDb.pushSubscription.count.mockResolvedValue(0);
   fakeDb.pushSubscription.findUnique.mockResolvedValue(null);
 });
@@ -71,6 +73,19 @@ describe("push subscriptions", () => {
   it("stores a valid https subscription for the caller", async () => {
     expect((await actions.savePushSubscription(sub)).ok).toBe(true);
     expect(fakeDb.pushSubscription.upsert.mock.calls[0][0].create).toMatchObject({ userId: "u1", endpoint: sub.endpoint });
+  });
+  it("ties the subscription to the session that turned it on, so it ends when that session does", async () => {
+    await actions.savePushSubscription(sub);
+    const call = fakeDb.pushSubscription.upsert.mock.calls[0][0];
+    expect(call.create.sessionId).toBe("s1");
+    expect(call.update.sessionId).toBe("s1");
+  });
+  it("stores nothing without a live session of the caller's own", async () => {
+    state.session = null;
+    expect((await actions.savePushSubscription(sub)).ok).toBe(false);
+    state.session = { id: "s9", userId: "someone-else" };
+    expect((await actions.savePushSubscription(sub)).ok).toBe(false);
+    expect(fakeDb.pushSubscription.upsert).not.toHaveBeenCalled();
   });
   it("rejects non-https endpoints, junk and oversized values", async () => {
     for (const bad of [{ ...sub, endpoint: "http://fcm.googleapis.com/a" }, { ...sub, endpoint: "https://169.254.169.254/latest" }, { ...sub, endpoint: "https://fcm.googleapis.com.evil.com/x" }, { ...sub, endpoint: "not a url" }, { ...sub, p256dh: "x" }, { ...sub, endpoint: `https://fcm.googleapis.com/${"a".repeat(700)}` }, null]) {

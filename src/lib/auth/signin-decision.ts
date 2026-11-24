@@ -33,6 +33,11 @@ export async function decideSignIn(input: { email: string; verified: boolean }, 
     }
   }
 
+  // A Google account is only a way in while its email is still one of the owner's addresses. Unlinking
+  // an email removes the address, so an account binding left behind must not keep opening sessions,
+  // and must not be treated as a new signup either.
+  if (owner && (await deps.userByEmail(input.email))?.id !== owner.userId) return "/?error=account_unlinked";
+
   const result = await deps.policy();
   if (!result.allow) return `/?error=${result.reason}`;
 

@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { endSession } from "@/lib/account/actions";
+import { clearDrafts } from "@/lib/drafts/store";
+import { removePushSubscription } from "@/lib/notify/actions";
 import { cn } from "@/lib/utils";
 
 interface ShellProps {
@@ -38,6 +40,28 @@ function Count({ n }: { n?: number }) {
 }
 
 /**
+ * Turns push off for this browser before the session ends, so a shared computer stops showing this user's
+ * notifications to whoever sits down next. Best effort: the server also drops a subscription when its session
+ * ends, so a failure here must not block signing out. Only looks at a worker that is already registered.
+ */
+async function dropPush() {
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    if (!sub) return;
+    await removePushSubscription(sub.endpoint);
+    await sub.unsubscribe();
+  } catch {}
+}
+
+async function signOutHere() {
+  await dropPush();
+  await endSession();
+  // Unsaved drafts live in this tab's sessionStorage, which a fresh document does not empty.
+  clearDrafts(() => window.sessionStorage);
+  window.location.replace("/");
+}
+
+/**
  * Ends the session, then loads a fresh document with `location.replace`. Next keeps recent pages mounted but
  * hidden for Back, and computers at school are shared, so a soft navigation would leave the last student's pages
  * and half-typed text in the tab. If the request fails the user stays signed in and is told so, with a retry.
@@ -51,7 +75,7 @@ function SignOutButton() {
         disabled={state === "pending"}
         onClick={() => {
           setState("pending");
-          endSession().then(() => window.location.replace("/"), () => setState("failed"));
+          signOutHere().catch(() => setState("failed"));
         }}
         className="flex h-10 w-full items-center rounded-[10px] px-3 text-left text-[14px] text-muted transition-colors hover:bg-fill-3 hover:text-fg disabled:opacity-60"
       >

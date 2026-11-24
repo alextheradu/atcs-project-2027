@@ -109,11 +109,18 @@ async function sendPush(subs: { endpoint: string; p256dh: string; auth: string }
   );
 }
 
+/**
+ * A subscription is only used while the session that created it is alive. A deleted session takes its
+ * subscriptions with it (cascade); this also skips one that expired but has not been cleaned up yet.
+ * Rows from before sessions were recorded have no session and keep working.
+ */
+const LIVE_SUBSCRIPTION = (now: Date) => ({ OR: [{ sessionId: null }, { session: { expires: { gt: now } } }] });
+
 /** Sends one claimed delivery and records what happened. Returns the outcome, never throws on a send failure. */
 export async function processDelivery(id: string, now = new Date()): Promise<Outcome | null> {
   const d = await db.notificationDelivery.findUnique({
     where: { id },
-    include: { notification: { include: { user: { select: { email: true, pushSubscriptions: { select: { endpoint: true, p256dh: true, auth: true } } } } } } },
+    include: { notification: { include: { user: { select: { email: true, pushSubscriptions: { where: LIVE_SUBSCRIPTION(now), select: { endpoint: true, p256dh: true, auth: true } } } } } } },
   });
   if (!d || d.status !== "PENDING") return null;
   const attempts = d.attempts + 1;

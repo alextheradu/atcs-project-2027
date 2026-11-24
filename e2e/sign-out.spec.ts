@@ -15,9 +15,18 @@ test("signing out leaves nothing of the last student's pages behind", async ({ p
   await page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name: "Board" }).click();
   await page.waitForURL(/\/board/);
 
+  // An unsaved draft, the way an editor stores one, plus a key that is not a draft.
+  await page.evaluate(() => {
+    sessionStorage.setItem("pascack:draft:v1:someone:appeal:1:answers", JSON.stringify({ version: 1, base: "", value: "private answer" }));
+    sessionStorage.setItem("unrelated", "kept");
+  });
+
   await page.getByRole("button", { name: email.split("@")[0], exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/");
+
+  // Unsaved drafts do not stay in the tab's storage for the next person.
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual(["unrelated"]);
 
   // A fresh document: the old JavaScript memory and the hidden pages are gone.
   expect(await page.evaluate(() => (window as unknown as { signedInDocument?: boolean }).signedInDocument ?? false)).toBe(false);
@@ -72,6 +81,7 @@ test("when the session ends some other way, the sign-in page clears the tab", as
   await page.getByLabel("Search").fill("private draft text");
   await page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name: "Board" }).click();
   await page.waitForURL(/\/board/);
+  await page.evaluate(() => sessionStorage.setItem("pascack:draft:v1:someone:appeal:1:answers", JSON.stringify({ version: 1, base: "", value: "private answer" })));
 
   // The session expires or an admin deletes the account: the next page the student opens sends them to sign in.
   await page.context().clearCookies();
@@ -81,4 +91,5 @@ test("when the session ends some other way, the sign-in page clears the tab", as
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.locator("input[name=q]")).toHaveCount(0);
   await expect(page.getByText(email)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("pascack:draft:")))).toEqual([]);
 });

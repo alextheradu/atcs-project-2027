@@ -1,11 +1,19 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-import { createDraftStore, draftKey, type DraftSnapshot } from "@/lib/drafts/store";
+import { clearDrafts, createDraftStore, draftKey, type DraftSnapshot } from "@/lib/drafts/store";
 
 const DraftUser = createContext<string | null>(null);
 
+/** On a signed-out page: nobody is signed in, so no draft in this tab belongs to its next user. */
+export function ClearDrafts() {
+  useEffect(() => clearDrafts(() => window.sessionStorage), []);
+  return null;
+}
+
 export function DraftProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
+  // Drafts left by another account in this tab are not this user's to recover.
+  useEffect(() => clearDrafts(() => window.sessionStorage, userId), [userId]);
   return <DraftUser.Provider key={userId} value={userId}>{children}</DraftUser.Provider>;
 }
 

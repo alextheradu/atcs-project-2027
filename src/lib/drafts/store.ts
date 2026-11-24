@@ -24,7 +24,26 @@ function compatible(value: unknown, initial: unknown): boolean {
   return typeof value === typeof initial;
 }
 
-export const draftKey = (userId: string, resource: string) => `pascack:draft:v1:${encodeURIComponent(userId)}:${resource}`;
+const DRAFT_PREFIX = "pascack:draft:v1:";
+export const draftKey = (userId: string, resource: string) => `${DRAFT_PREFIX}${encodeURIComponent(userId)}:${resource}`;
+
+/**
+ * Removes recovery drafts from a tab: everyone's, or everyone's but `keepUserId`. Computers at school are
+ * shared, so unsaved answers, grades and review notes must not outlive the session that typed them.
+ * Storage that is blocked or missing is ignored: there is nothing to clear.
+ */
+export function clearDrafts(storage: () => Pick<Storage, "length" | "key" | "removeItem">, keepUserId?: string): void {
+  try {
+    const s = storage();
+    const keep = keepUserId === undefined ? null : `${DRAFT_PREFIX}${encodeURIComponent(keepUserId)}:`;
+    const doomed: string[] = [];
+    for (let i = 0; i < s.length; i++) {
+      const key = s.key(i);
+      if (key?.startsWith(DRAFT_PREFIX) && !(keep && key.startsWith(keep))) doomed.push(key);
+    }
+    doomed.forEach((key) => s.removeItem(key));
+  } catch {}
+}
 
 /** Tab-local recovery, independent of releases. Never writes to the server. */
 export function createDraftStore<T>(storage: StorageAccess, key: string, initial: T) {

@@ -4,10 +4,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: pascack
-      POSTGRES_PASSWORD: pascack
+      # From .env (untracked). Only used when the data volume is first created.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: pascack_planner
     ports:
-      - "5433:5432"
+      # Loopback only. Without the address Docker listens on every interface and skips the host firewall.
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

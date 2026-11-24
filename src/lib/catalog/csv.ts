@@ -73,14 +73,38 @@ type Result = { ok: true; value: CourseRecord } | { ok: false; error: string };
 const bool = (s: string) => s.trim().toLowerCase() === "true";
 const list = (s: string) => (s.trim() === "" ? [] : s.split("|").map((x) => x.trim()));
 
-/** Converts one CSV row into course input. Enum and range validation happens later in the zod schema. */
-export function rowToCourseInput(header: string[], row: string[]): Result {
+type Column = (typeof CSV_COLUMNS)[number];
+/** Where each known column sits in a file's header. */
+export type ColumnIndex = ReadonlyMap<Column, number>;
+
+// Room for a few extra columns a spreadsheet adds. Without a cap, the importer's work grows with the header.
+export const MAX_CSV_HEADER_COLUMNS = CSV_COLUMNS.length + 8;
+
+/** Reads the header once per file, so each cell is a map lookup instead of a scan of the header. */
+export function indexHeader(header: string[]): { ok: true; value: ColumnIndex } | { ok: false; error: string } {
+  if (header.length > MAX_CSV_HEADER_COLUMNS) return { ok: false, error: `Too many columns (${MAX_CSV_HEADER_COLUMNS} max).` };
+  const index = new Map<Column, number>();
   for (const col of CSV_COLUMNS) {
+    const at = header.indexOf(col);
+    if (at !== -1) index.set(col, at);
     // Older exports encoded dual enrollment only in the partner note.
-    if (col === "dualEnrollment") continue;
-    if (!header.includes(col)) return { ok: false, error: `Missing column: ${col}` };
+    else if (col !== "dualEnrollment") return { ok: false, error: `Missing column: ${col}` };
   }
-  const cell = (name: (typeof CSV_COLUMNS)[number]) => row[header.indexOf(name)] ?? "";
+  return { ok: true, value: index };
+}
+
+/**
+ * Converts one CSV row into course input. Enum and range validation happens later in the zod schema.
+ * Pass the result of `indexHeader` when converting many rows.
+ */
+export function rowToCourseInput(header: string[] | ColumnIndex, row: string[]): Result {
+  let columns: ColumnIndex;
+  if (Array.isArray(header)) {
+    const indexed = indexHeader(header);
+    if (!indexed.ok) return indexed;
+    columns = indexed.value;
+  } else columns = header;
+  const cell = (name: Column) => row[columns.get(name) ?? -1] ?? "";
 
   const credits = Number(cell("credits"));
   if (!Number.isFinite(credits)) return { ok: false, error: `credits is not a number: ${cell("credits")}` };
@@ -111,7 +135,7 @@ export function rowToCourseInput(header: string[], row: string[]): Result {
       gradesOffered: grades,
       description: cell("description"),
       prereqText: cell("prereqText").trim() === "" ? null : cell("prereqText"),
-      dualEnrollment: header.includes("dualEnrollment") ? bool(cell("dualEnrollment")) : cell("dualEnrollmentNote").trim() !== "",
+      dualEnrollment: columns.has("dualEnrollment") ? bool(cell("dualEnrollment")) : cell("dualEnrollmentNote").trim() !== "",
       dualEnrollmentNote: cell("dualEnrollmentNote").trim() === "" ? null : cell("dualEnrollmentNote"),
       hasApExam: bool(cell("hasApExam")),
       plannable: bool(cell("plannable")),

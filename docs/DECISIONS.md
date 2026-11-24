@@ -71,7 +71,7 @@ Settled choices and deviations from the original spec. Add a dated entry when yo
 
 - **Prisma 7.10.1, not 8.** npm `latest` is 8.0 RC. We pin stable 7.10.1. Datasource URL lives in `prisma.config.ts`, generator is `prisma-client` with output `src/generated/prisma`, and the client uses `@prisma/adapter-pg`. Revisit when 8 is stable.
 - **Dev port 3100.** Port 3000 is occupied by Dokploy on the dev machine. `npm run dev` and Playwright use 3100.
-- **Local Postgres on 5433** via `docker-compose.yml` (user, password, db: `pascack` / `pascack` / `pascack_planner`).
+- **Local Postgres on 5433** via `docker-compose.yml`, bound to `127.0.0.1` only (user and db: `pascack` / `pascack_planner`; the password comes from `POSTGRES_PASSWORD` in `.env`).
 - **Next 16 with `cacheComponents` and `partialPrefetching` on** (scaffold default). Dynamic data needs `<Suspense>`. If this fights us, turn it off and record it here.
 - **Geist via the `geist` package**, not `next/font/google`, so builds work offline.
 - **shadcn hand-wired** (`components.json`, `cn`, `Button`). Use the shadcn CLI to add further primitives.
@@ -246,3 +246,13 @@ Settled choices and deviations from the original spec. Add a dated entry when yo
 - **Resend API or SMTP** (owner's choice, replaces "SMTP instead of Resend"). `emailProvider()` in `src/lib/notify/email.ts` picks the Resend API when `RESEND_API_KEY` is set, otherwise SMTP when `SMTP_HOST` is set, otherwise email is off. Both need `EMAIL_FROM`. Resend is called with `fetch`, no SDK, so there is no new dependency.
 - **Idempotency key per delivery.** Each Resend call sends `Idempotency-Key: notification-delivery/<id>`. A worker that times out after Resend accepted the email retries safely. Resend keeps keys for 24 hours, longer than the full retry schedule (about 7.5 hours).
 - **Errors keep only the status and Resend's error name** (`resend 422 validation_error`). The message can quote the recipient address, so it is never stored or logged.
+
+## 2026-11-24 (security scan fixes)
+
+- **Unlink removes the Google sign-in, not only the address.** `LinkedEmail.providerAccountId` records which Google account a linked address is. `removeLinkedEmail` deletes that `Account` row in the same transaction and closes the user's other sessions. Sessions do not record which Google account opened them, so the session doing the unlinking is kept and all others end.
+- **A Google account signs in only while its email still belongs to its owner.** `decideSignIn` refuses (`account_unlinked`) when an `Account` row exists but the email does not resolve to that user by primary or linked email. This also covers addresses linked before `providerAccountId` existed. Cost: if Google changes the address of a student's main account, that student is refused until an admin updates `User.email`. Accepted, because the alternative lets a leftover account binding keep opening sessions.
+- **Push subscriptions belong to a session.** `PushSubscription.sessionId` references `Session` with cascade delete, so sign-out, expiry cleanup and revocation all remove the subscription. Delivery also skips a subscription whose session has expired. Sign-out unsubscribes the browser first, best effort. Rows without a session (older ones) keep working.
+- **Drafts are cleared when nobody is signed in.** Sign-out and the signed-out landing page remove every `pascack:draft:v1:` key from the tab, and a signed-in tab removes other accounts' drafts. Cost: a draft does not survive a session that expires while typing. Reload and deployment recovery are unchanged.
+- **CSV import indexes the header once and caps it** at the catalog's columns plus 8.
+- **The default signup domain is seeded once** (`seed.domains.v1` in `AppSetting`), like the rules. An admin who removes `pascack.org` keeps it removed across restarts.
+- **Local Postgres listens on 127.0.0.1 only**, and its password comes from `POSTGRES_PASSWORD` in `.env`.

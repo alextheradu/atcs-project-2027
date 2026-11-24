@@ -146,6 +146,12 @@ describe("push deliveries", () => {
     expect(await processDelivery("d1", now)).toMatchObject({ status: "SENT", deleteEndpoints: ["https://fcm.googleapis.com/fcm/send/b"] });
     expect(fakeDb.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { endpoint: { in: ["https://fcm.googleapis.com/fcm/send/b"] } } });
   });
+  it("only loads subscriptions whose session is still alive", async () => {
+    fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("PUSH", {}, subs));
+    await processDelivery("d1", now);
+    const query = fakeDb.notificationDelivery.findUnique.mock.calls[0][0];
+    expect(query.include.notification.include.user.select.pushSubscriptions.where).toEqual({ OR: [{ sessionId: null }, { session: { expires: { gt: now } } }] });
+  });
   it("removes a subscription on 404 and skips when none is left", async () => {
     fakeDb.notificationDelivery.findUnique.mockResolvedValue(row("PUSH", {}, [subs[0]]));
     send.push.mockRejectedValue(Object.assign(new Error("not found"), { statusCode: 404 }));

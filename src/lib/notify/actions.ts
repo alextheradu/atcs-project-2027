@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { currentSession } from "@/lib/auth/current-session";
 import { db } from "@/lib/db";
 import { isAllowedPushEndpoint } from "./endpoint";
 import { KINDS, isEmailLocked } from "./policy";
@@ -55,18 +56,24 @@ const subSchema = z.object({
   userAgent: z.string().max(200).optional(),
 });
 
-/** Stores this browser's push subscription for the signed in user. */
+/**
+ * Stores this browser's push subscription for the signed in user, tied to the session that turned it on. When
+ * that session ends the row is deleted with it, so the browser stops getting this user's messages even if the
+ * sign-out could not unsubscribe it.
+ */
 export async function savePushSubscription(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const p = subSchema.safeParse(input);
   if (!p.success) return fail("That device could not be subscribed.");
+  const session = await currentSession();
+  if (!session || session.userId !== user.id) return fail("That device could not be subscribed.");
   const have = await db.pushSubscription.count({ where: { userId: user.id } });
   const existing = await db.pushSubscription.findUnique({ where: { endpoint: p.data.endpoint }, select: { id: true } });
   if (!existing && have >= MAX_DEVICES) return fail(`You can use push on up to ${MAX_DEVICES} devices. Remove one first.`);
   await db.pushSubscription.upsert({
     where: { endpoint: p.data.endpoint },
-    create: { userId: user.id, ...p.data },
-    update: { userId: user.id, p256dh: p.data.p256dh, auth: p.data.auth, userAgent: p.data.userAgent, lastSeenAt: new Date() },
+    create: { userId: user.id, sessionId: session.id, ...p.data },
+    update: { userId: user.id, sessionId: session.id, p256dh: p.data.p256dh, auth: p.data.auth, userAgent: p.data.userAgent, lastSeenAt: new Date() },
   });
   revalidatePath("/settings");
   return { ok: true };

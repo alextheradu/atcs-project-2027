@@ -10,7 +10,7 @@ Requirements: Node 22, Docker (for Postgres).
 
 ```bash
 cp .env.example .env          # fill AUTH_SECRET at least (openssl rand -base64 32)
-docker compose up -d          # Postgres on localhost:5433
+docker compose up -d          # Postgres on 127.0.0.1:5433, password from POSTGRES_PASSWORD in .env
 npm ci
 npx prisma migrate dev        # apply migrations and generate the client
 npm run db:seed               # catalog, requirement rules, interest tags, policies

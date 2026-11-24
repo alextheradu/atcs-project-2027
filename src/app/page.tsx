@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ClearDrafts } from "@/components/draft-state";
 import { FreshDocument } from "@/components/fresh-document";
 import { MiniBoard } from "@/components/landing/mini-board";
 import { SignInCard } from "@/components/sign-in-card";
@@ -10,7 +11,8 @@ import { homeFor } from "@/lib/nav";
 async function RedirectIfSignedIn() {
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user.role));
-  return null;
+  // Signed out for certain (the server checked), so unsaved drafts in this tab are the last user's.
+  return <ClearDrafts />;
 }
 
 const FRAME = "mx-auto w-full max-w-[1180px] px-5 md:px-8";

@@ -71,7 +71,7 @@ describe("normal sign-in", () => {
     expect(d.applyToExisting).not.toHaveBeenCalled();
   });
   it("applies the policy to a returning user found by account", async () => {
-    const d = deps({ accountOwner: async () => ({ userId: "U1" }) });
+    const d = deps({ accountOwner: async () => ({ userId: "U1" }), userByEmail: async () => ({ id: "U1" }) });
     expect(await decideSignIn(input, d)).toBe(true);
     expect(d.applyToExisting).toHaveBeenCalledWith("U1", allowStudent);
   });
@@ -81,7 +81,22 @@ describe("normal sign-in", () => {
     expect(d.applyToExisting).toHaveBeenCalledWith("U2", allowStudent);
   });
   it("a known account with a stale session is a normal sign-in, not a link", async () => {
-    const d = deps({ accountOwner: async () => ({ userId: "U1" }), sessionUserId: async () => "U1" });
+    const d = deps({ accountOwner: async () => ({ userId: "U1" }), sessionUserId: async () => "U1", userByEmail: async () => ({ id: "U1" }) });
     expect(await decideSignIn(input, d)).toBe(true);
+  });
+});
+
+describe("a Google account whose email was unlinked", () => {
+  it("is rejected when the email no longer belongs to anyone, without running the signup policy", async () => {
+    const policy = vi.fn(async () => allowStudent);
+    const d = deps({ accountOwner: async () => ({ userId: "U1" }), policy });
+    expect(await decideSignIn(input, d)).toBe("/?error=account_unlinked");
+    expect(policy).not.toHaveBeenCalled();
+    expect(d.applyToExisting).not.toHaveBeenCalled();
+  });
+  it("is rejected when the email now belongs to someone else", async () => {
+    const d = deps({ accountOwner: async () => ({ userId: "U1" }), userByEmail: async () => ({ id: "U2" }) });
+    expect(await decideSignIn(input, d)).toBe("/?error=account_unlinked");
+    expect(d.applyToExisting).not.toHaveBeenCalled();
   });
 });
