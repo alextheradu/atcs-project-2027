@@ -9,20 +9,23 @@ export function Fold({
   count,
   note,
   open,
+  id,
   children,
 }: {
   title: string;
-  count: number;
+  count?: number;
+  /** Lets a link such as /help#levels land on this group. */
+  id?: string;
   note?: React.ReactNode;
   open?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <details open={open} className="group">
+    <details id={id} open={open} className="group scroll-mt-24">
       <summary className="-mx-3 flex cursor-pointer list-none items-center gap-3 rounded-[10px] px-3 py-3 transition-colors hover:bg-fill [&::-webkit-details-marker]:hidden">
         <h2 className="eyebrow flex-1">{title}</h2>
         {note}
-        <span className="num text-[14px] text-muted">{count}</span>
+        {count !== undefined && <span className="num text-[14px] text-muted">{count}</span>}
         <ChevronDown size={16} aria-hidden className="shrink-0 text-muted transition-transform duration-150 group-open:rotate-180" />
       </summary>
       <div className="pb-4">{children}</div>

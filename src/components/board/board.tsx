@@ -60,16 +60,22 @@ function SpotTile({ spot, editable, onPick }: { spot: Spot; editable: boolean; o
 }
 
 /** Any box takes more classes, covered or not: a fourth science, a second elective. Quiet until the box is pointed at. */
-function AddMore({ row, grade, disabled, onAdd }: { row: BoardRow; grade: Grade; disabled: boolean; onAdd: (row: BoardRow, grade: Grade) => void }) {
+function AddMore({ row, grade, disabled, corner, onAdd }: { row: BoardRow; grade: Grade; disabled: boolean; corner: boolean; onAdd: (row: BoardRow, grade: Grade) => void }) {
+  // It never takes room of its own, so rows keep one height: an empty box is the button, a box with a class gets a "+" on its corner.
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={() => onAdd(row, grade)}
       aria-label={`Add a class to ${row.label}, ${ordinal(grade)} grade`}
-      className="h-7 rounded-[10px] px-2.5 text-left text-[13px] font-medium text-muted opacity-0 transition-[opacity,background-color,color] duration-150 hover:bg-fill hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+      className={cn(
+        "font-medium text-muted opacity-0 transition-[opacity,background-color,color] duration-150 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+        corner
+          ? "absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-fill-3 text-[15px] leading-none hover:bg-line-strong"
+          : "min-h-[44px] w-full flex-1 rounded-[10px] px-2.5 text-left text-[13px] hover:bg-fill",
+      )}
     >
-      + Add
+      {corner ? "+" : "+ Add"}
     </button>
   );
 }
@@ -81,7 +87,7 @@ function Cell({ row, grade, children }: { row: BoardRow; grade: Grade; children:
       ref={setNodeRef}
       role="group"
       aria-label={`${row.label}, ${ordinal(grade)} grade`}
-      className={cn("group flex min-h-[44px] flex-col gap-1.5 rounded-[12px] transition-colors duration-150", isOver && "bg-fill")}
+      className={cn("group relative flex min-h-[44px] flex-col gap-1.5 rounded-[12px] transition-colors duration-150", isOver && "bg-fill")}
     >
       {children}
     </div>
@@ -150,7 +156,9 @@ function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick, onAdd }
                   return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} onOpen={() => onOpen(id)} />;
                 })}
                 {row.cells[g].spots.map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={ed.editable} onPick={onPick} />)}
-                {ed.canEdit && <AddMore row={row} grade={g} disabled={!ed.editable} onAdd={onAdd} />}
+                {ed.canEdit && (row.cells[g].entryIds.length > 0 || row.cells[g].spots.length === 0) && (
+                  <AddMore row={row} grade={g} disabled={!ed.editable} corner={row.cells[g].entryIds.length > 0} onAdd={onAdd} />
+                )}
               </Cell>
             ))}
           </div>

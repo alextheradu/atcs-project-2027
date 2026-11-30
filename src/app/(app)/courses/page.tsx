@@ -93,8 +93,8 @@ export default async function Courses({ searchParams }: { searchParams: Params }
   const groups = rankByQuery(courses, filter.q ?? "");
   // A short result (about a screen and a half of rows) or a single subject shows everything. Anything longer,
   // including the whole catalog or a broad filter like "9th grade", starts with every subject closed.
-  // Subjects holding a class on the student's Board also start open.
-  const open = openGroups(groups, new Set(marks.keys()), courses.length <= OPEN_ALL_UP_TO || groups.length === 1);
+  // Folded until a search or filter narrows the list, so every subject fits on one screen.
+  const open = openGroups(groups, new Set(), courses.length <= OPEN_ALL_UP_TO || groups.length === 1);
   const sel = "input";
   return (
     <div>

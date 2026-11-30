@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dl } from "@/components/ui/page";
 import { requirePageUser } from "@/lib/auth/page";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
+import { prereqLines } from "@/lib/catalog/prereq-lines";
 import { ROWS, rowFor } from "@/lib/board";
 import { DEPT_LABEL, KIND_LABEL, LEVEL_LABEL, fmtCredits } from "@/lib/catalog/labels";
 import { TEACHER_ASSISTANT_CREDITS, TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
@@ -166,7 +167,18 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 <h2 className="eyebrow">What it takes</h2>
                 <Hint label="About these requirements">From the Program of Studies. The school decides placement.</Hint>
               </div>
-              <p className="max-w-[65ch] text-[15px] leading-relaxed">{course.prereqText || (rules ? describeRule(rules, names) : null)}</p>
+              {course.prereqText ? (
+                <ul className="flex max-w-[65ch] flex-col gap-0.5">
+                  {prereqLines(course.prereqText).map((line) => (
+                    <li key={line.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
+                      {line.label && <span className="block text-[13px] text-muted">{line.label}</span>}
+                      {line.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="max-w-[65ch] text-[15px] leading-relaxed">{rules ? describeRule(rules, names) : null}</p>
+              )}
             </section>
           )}
 

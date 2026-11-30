@@ -20,7 +20,7 @@ export const PARTNER_LABEL = "Needs its partner class";
 
 /** What each color means, for the Board legend. Same words as the labels above. */
 export const TONE_MEANING: Record<Exclude<EligibilityTone, "eligible">, string> = {
-  warning: "Something to fix or read on your board",
+  warning: "Needs a look",
   appeal: ELIGIBILITY_LABEL.NOT_ELIGIBLE_APPEALABLE,
   locked: ELIGIBILITY_LABEL.NOT_ELIGIBLE_LOCKED,
 };

@@ -1,3 +1,4 @@
+import { Fold } from "@/components/ui/fold";
 import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { PathMap } from "@/components/pathways/path-map";
@@ -49,8 +50,8 @@ function Sample({ kind }: { kind: MoveKind }) {
 
 const KEY: { kind: MoveKind; title: string; text: string }[] = [
   { kind: "next", title: "Same level, next year", text: "The usual step." },
-  { kind: "up", title: "Move up a level", text: "Needs strong grades, usually an A, and a teacher recommendation. If you fall short, you can ask for a placement review on the class page." },
-  { kind: "down", title: "Move down a level", text: "Your teacher can recommend it. Honors usually needs a B average to stay." },
+  { kind: "up", title: "Move up a level", text: "Strong grades and a teacher recommendation." },
+  { kind: "down", title: "Move down a level", text: "Your teacher can recommend it." },
 ];
 
 /**
@@ -122,18 +123,18 @@ export async function PathwaysView({ userId, student, query }: { userId: string;
           </ul>
         </section>
 
-        <section aria-labelledby="rules-title">
-          <div className="flex items-center gap-1.5">
-            <h2 id="rules-title" className="eyebrow">Moving levels in {SUBJECT_LABEL[picked.subject].toLowerCase()}</h2>
-            <Hint label="About these rules">From the {map.source}. Click a class for its exact prerequisites. The school decides placement.</Hint>
-          </div>
-          <ul className="mt-3 max-w-[68ch] space-y-2.5">
-            {map.rules.map((r) => (
-              <li key={r.text} className="text-[15px] leading-relaxed">
-                {r.text} <span className="num whitespace-nowrap text-[13px] text-muted">p. {r.page}</span>
-              </li>
-            ))}
-          </ul>
+        {/* The written rules stay folded: the map is the answer, these are the fine print. */}
+        <section className="lg:-mt-3">
+          <Fold title={`Moving levels in ${SUBJECT_LABEL[picked.subject].toLowerCase()}`} count={map.rules.length}>
+            <ul className="flex max-w-[68ch] flex-col gap-0.5">
+              {map.rules.map((r) => (
+                <li key={r.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
+                  {r.text} <span className="num whitespace-nowrap text-[13px] text-muted">p. {r.page}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[13px] text-muted">From the {map.source}. Click a class for its exact prerequisites. The school decides placement.</p>
+          </Fold>
         </section>
       </div>
     </div>

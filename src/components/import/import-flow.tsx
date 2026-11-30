@@ -139,7 +139,8 @@ export function ImportFlow({ plans, courses, aliases }: Props) {
         ))}
       </div>
 
-      <label className="block max-w-xs space-y-1 text-[13px]">
+      {/* Students have one plan, so there is usually nothing to choose. */}
+      <label className={plans.length > 1 ? "block max-w-xs space-y-1 text-[13px]" : "hidden"}>
         <span className="text-muted">Add to plan</span>
         <select className="input" value={planId} onChange={(e) => setPlanId(e.target.value)}>
           {plans.map((p) => <option key={p.id} value={p.id}>{p.name}{p.isPrimary ? " (primary)" : ""}</option>)}
@@ -162,15 +163,16 @@ export function ImportFlow({ plans, courses, aliases }: Props) {
         <>
           {!parsed && (
             <>
-              <div className="soft px-4 py-3 text-[13px] leading-relaxed">
-                <span className="font-semibold text-fg">Transferring from another school?</span>
-                {" "}This tool is a starting point, not a final record. Course names and credit values vary between districts, so some matches may be off. Confirm everything with your counselor before relying on these results.
-              </div>
+
               <section className="rounded-[14px] px-6 py-12 text-center shadow-[inset_0_0_0_1.5px_var(--line-strong)]">
                 <p className="text-[15px] font-semibold">Your transcript PDF</p>
                 <p className="mx-auto mt-1 flex max-w-[52ch] items-center justify-center gap-1.5 text-[14px] leading-relaxed text-muted">
                   Read in this browser tab. Never uploaded.
                   <Hint label="About reading your transcript">Your name, ID and birth date are never read or saved. You review every course before anything is added.</Hint>
+                </p>
+                <p className="mx-auto mt-1 flex max-w-[52ch] items-center justify-center gap-1.5 text-[14px] leading-relaxed text-muted">
+                  From another district? Some matches may be off.
+                  <Hint label="About transcripts from another school">Course names and credits differ between districts, so this is a starting point, not a final record. Confirm the results with your counselor.</Hint>
                 </p>
                 <input ref={input} type="file" accept="application/pdf" className="sr-only" id="pdf" onChange={(e) => onFile(e.target.files?.[0])} />
                 <label htmlFor="pdf" className="btn btn-primary mt-5 cursor-pointer">{busy ? "Reading" : "Choose a PDF"}</label>

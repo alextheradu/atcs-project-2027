@@ -228,7 +228,7 @@ export default function Home() {
               The same Boards, seen from the other side. An admin gives staff access one person at a time. A school email address alone never does.
             </p>
           </div>
-          <ul className="list">
+          <ul className="flex flex-col gap-0.5">
             {STAFF.map((line) => (
               <li key={line} className="soft px-4 py-3 text-[15px]">{line}</li>
             ))}
