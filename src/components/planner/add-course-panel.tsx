@@ -12,7 +12,9 @@ import { sortByFit } from "@/lib/catalog/fit-order";
 import { PriorMathField } from "@/components/eligibility/prior-math-field";
 import { LEVELS } from "@/lib/catalog/schemas";
 import { TEACHER_ASSISTANT_LENGTHS, TEACHER_ASSISTANT_SLUG, type TeacherAssistantCredits } from "@/lib/catalog/teacher-assistant";
+import { rowFor, type RowKey } from "@/lib/board";
 import { formatCredits } from "@/lib/credits";
+import type { CourseTag } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
 
 export interface PanelCourse extends PickerCourse {
@@ -37,6 +39,9 @@ interface Props {
   onAdd: (course: PanelCourse, grade: number, credits?: TeacherAssistantCredits) => void;
   /** Set when the panel was opened from an empty spot: only classes that count toward it. */
   requirement?: { kind: string; label: string } | null;
+  /** Set when the panel was opened from a box on the board: only classes that sit in that subject's row. */
+  subject?: { row: RowKey; label: string } | null;
+  /** Clears the requirement or the subject, whichever is set. */
   onClearRequirement?: () => void;
   /** The board is saving a change. Add buttons wait until it is done. */
   busy?: boolean;
@@ -44,7 +49,7 @@ interface Props {
 
 const LIMIT = 60;
 
-export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, inPlan, placements, prior, names, interests, notice, onAdd, requirement, onClearRequirement, busy = false }: Props) {
+export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, inPlan, placements, prior, names, interests, notice, onAdd, requirement, subject, onClearRequirement, busy = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
@@ -79,8 +84,10 @@ export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, i
         interest: interest || undefined,
         grade: offeredOnly ? grade : undefined,
         requirement: requirement?.kind,
-      }).filter((c) => !inPlan.has(c.id) || added.has(c.id)),
-    [courses, q, department, level, duration, credits, interest, offeredOnly, grade, inPlan, requirement, added],
+      })
+        .filter((c) => !subject || rowFor(c.tags as CourseTag[], c.department) === subject.row)
+        .filter((c) => !inPlan.has(c.id) || added.has(c.id)),
+    [courses, q, department, level, duration, credits, interest, offeredOnly, grade, inPlan, requirement, subject, added],
   );
 
   // How each course would fare if added to this grade. A class just added is checked without itself,
@@ -150,6 +157,12 @@ export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, i
           {requirement && (
             <p className="flex items-center justify-between gap-3 rounded-[12px] bg-fill-2 px-3 py-2 text-[14px]">
               <span>Showing classes that count toward <span className="font-semibold">{requirement.label}</span></span>
+              <button type="button" className="shrink-0 text-[13px] font-medium text-accent-ink hover:underline" onClick={onClearRequirement}>Show all</button>
+            </p>
+          )}
+          {subject && !requirement && (
+            <p className="flex items-center justify-between gap-3 rounded-[12px] bg-fill-2 px-3 py-2 text-[14px]">
+              <span>Showing <span className="font-semibold">{subject.label}</span> classes</span>
               <button type="button" className="shrink-0 text-[13px] font-medium text-accent-ink hover:underline" onClick={onClearRequirement}>Show all</button>
             </p>
           )}

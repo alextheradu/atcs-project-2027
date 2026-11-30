@@ -7,7 +7,7 @@ import { AddCoursePanel, type PanelCourse } from "@/components/planner/add-cours
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { GRADES, KIND_NOUN, ROWS, buildBoard, statusSentence, type BoardRow, type Grade, type Spot } from "@/lib/board";
+import { GRADES, KIND_NOUN, ROWS, buildBoard, statusSentence, type BoardRow, type Grade, type RowKey, type Spot } from "@/lib/board";
 import { formatCredits, fromTenths, toTenths } from "@/lib/credits";
 import { TONE_MEANING, type EvalResult, type StudentPrior } from "@/lib/eligibility";
 import type { GuidanceConfig } from "@/lib/guidance";
@@ -48,13 +48,28 @@ const collision: CollisionDetection = (args) => {
   return byPointer.length > 0 ? byPointer : rectIntersection(args);
 };
 
-interface AddTarget { grade: number; requirement: { kind: RequirementKind; label: string } | null }
+interface AddTarget { grade: number; requirement: { kind: RequirementKind; label: string } | null; subject?: { row: RowKey; label: string } | null }
 
 function SpotTile({ spot, editable, onPick }: { spot: Spot; editable: boolean; onPick: (s: Spot) => void }) {
   if (!editable) return <div className="tile-empty">{spot.label}</div>;
   return (
     <button type="button" className="tile-empty" onClick={() => onPick(spot)} aria-label={`${spot.label} for ${ordinal(spot.gradeLevel)} grade`}>
       + {spot.label}
+    </button>
+  );
+}
+
+/** Any box takes more classes, covered or not: a fourth science, a second elective. Quiet until the box is pointed at. */
+function AddMore({ row, grade, disabled, onAdd }: { row: BoardRow; grade: Grade; disabled: boolean; onAdd: (row: BoardRow, grade: Grade) => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onAdd(row, grade)}
+      aria-label={`Add a class to ${row.label}, ${ordinal(grade)} grade`}
+      className="h-7 rounded-[10px] px-2.5 text-left text-[13px] font-medium text-muted opacity-0 transition-[opacity,background-color,color] duration-150 hover:bg-fill hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+    >
+      + Add
     </button>
   );
 }
@@ -66,7 +81,7 @@ function Cell({ row, grade, children }: { row: BoardRow; grade: Grade; children:
       ref={setNodeRef}
       role="group"
       aria-label={`${row.label}, ${ordinal(grade)} grade`}
-      className={cn("flex min-h-[44px] flex-col gap-1.5 rounded-[12px] transition-colors duration-150", isOver && "bg-fill")}
+      className={cn("group flex min-h-[44px] flex-col gap-1.5 rounded-[12px] transition-colors duration-150", isOver && "bg-fill")}
     >
       {children}
     </div>
@@ -116,8 +131,8 @@ function RowHead({ row }: { row: BoardRow }) {
 }
 
 /** Desktop and tablet: subjects down the side, grades across the top, drag between grades. */
-function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void;
+function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick, onAdd }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAdd: (row: BoardRow, grade: Grade) => void;
 }) {
   const byId = useMemo(() => new Map(ed.entries.map((e) => [e.id, e])), [ed.entries]);
   return (
@@ -135,6 +150,7 @@ function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick }: {
                   return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} onOpen={() => onOpen(id)} />;
                 })}
                 {row.cells[g].spots.map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={ed.editable} onPick={onPick} />)}
+                {ed.canEdit && <AddMore row={row} grade={g} disabled={!ed.editable} onAdd={onAdd} />}
               </Cell>
             ))}
           </div>
@@ -148,8 +164,8 @@ function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick }: {
 }
 
 /** Phones: one grade at a time, or every year as small colored blocks. */
-function PhoneBoard({ rows, ed, results, warns, settings, start, now, onOpen, onPick }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void;
+function PhoneBoard({ rows, ed, results, warns, settings, start, now, onOpen, onPick, onAddTo }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAddTo: (grade: Grade) => void;
 }) {
   const [view, setView] = useState<Grade | "all">(start);
   const byId = new Map(ed.entries.map((e) => [e.id, e]));
@@ -210,6 +226,9 @@ function PhoneBoard({ rows, ed, results, warns, settings, start, now, onOpen, on
               {row.cells[view].spots.map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={ed.editable} onPick={onPick} />)}
             </section>
           ))}
+          {ed.canEdit && (
+            <Button className="w-full" disabled={!ed.editable} onClick={() => onAddTo(view)}>Add a class to {ordinal(view)} grade</Button>
+          )}
         </div>
       )}
     </div>
@@ -224,6 +243,7 @@ function Tour() {
       <ul className="space-y-1 text-sm">
         <li>Each row is a subject, each column a grade.</li>
         <li>Outlined spots are what you still need. Click one to fill it.</li>
+        <li>Any box takes extra classes, even when the subject is covered.</li>
         <li>Click a class to move it, mark it done, or remove it.</li>
       </ul>
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Got it</Button>
@@ -284,6 +304,7 @@ export function Board(props: BoardProps) {
     </div>
   ) : null;
   const pick = (s: Spot) => setAdd({ grade: s.gradeLevel, requirement: { kind: s.kind, label: KIND_NOUN[s.kind] } });
+  const addTo = (row: BoardRow, grade: Grade) => setAdd({ grade, requirement: null, subject: { row: row.key, label: row.label } });
 
   return (
     <div>
@@ -330,8 +351,8 @@ export function Board(props: BoardProps) {
 
       {!openEntry && !add && saveNotice}
 
-      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} onOpen={setOpenId} onPick={pick} />
-      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} onOpen={setOpenId} onPick={pick} />
+      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} onOpen={setOpenId} onPick={pick} onAdd={addTo} />
+      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} onOpen={setOpenId} onPick={pick} onAddTo={(grade) => setAdd({ grade, requirement: null })} />
 
       {/* Only the colors that are on the board right now, in the same words the tiles use. The rest waits behind the "i". */}
       <ul aria-label="What the dots mean" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-muted">
@@ -394,7 +415,8 @@ export function Board(props: BoardProps) {
         notice={saveNotice}
         onAdd={ed.actions.add}
         requirement={add?.requirement ?? null}
-        onClearRequirement={() => setAdd((a) => (a ? { ...a, requirement: null } : a))}
+        subject={add?.subject ?? null}
+        onClearRequirement={() => setAdd((a) => (a ? { ...a, requirement: null, subject: null } : a))}
       />
       <ClassSheet
         entry={openEntry}

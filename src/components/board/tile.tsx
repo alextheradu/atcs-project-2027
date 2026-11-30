@@ -63,7 +63,7 @@ export function TileBody({ entry, result, warnings }: { entry: EntryView; result
   );
 }
 
-const subjectClass = (e: EntryView) => cn(`subject-${rowFor(e.tags)}`, e.status === "COMPLETED" && "tile-done");
+const subjectClass = (e: EntryView) => cn(`subject-${rowFor(e.tags, e.department)}`, e.status === "COMPLETED" && "tile-done");
 
 /** What a screen reader hears: the same facts the tile shows, then what clicking does. */
 function tileLabel(entry: EntryView, result?: EvalResult, warnings?: PlanWarning[]): string {

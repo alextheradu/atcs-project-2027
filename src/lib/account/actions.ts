@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AGE_COOKIE, verifyAge } from "@/lib/age-gate";
+import { AGE_COOKIE, AGE_TTL_MS, signAge, verifyAge } from "@/lib/age-gate";
 import { revalidatePath } from "next/cache";
 import { signIn, signOut, requireUser } from "@/lib/auth";
 import { currentSession } from "@/lib/auth/current-session";
@@ -10,11 +10,30 @@ import { LINK_INTENT_COOKIE, LINK_INTENT_TTL_MS, signLinkIntent } from "@/lib/au
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 
-export async function signInWithGoogle() {
-  // The age gate is enforced here too, not only in the button state. Staff and returning users who
-  // already confirmed are covered by the cookie lasting a few hours; anyone else must answer first.
-  const answer = verifyAge((await cookies()).get(AGE_COOKIE)?.value, process.env.AUTH_SECRET ?? "");
-  if (answer !== "over13") redirect("/?error=age_required");
+export type SignInStep = { step: "ask" } | { step: "blocked" };
+
+async function ageAnswer() {
+  return verifyAge((await cookies()).get(AGE_COOKIE)?.value, process.env.AUTH_SECRET ?? "");
+}
+
+/**
+ * The sign-in button. A browser that already answered "13 or older" goes straight to Google. Any other is
+ * told to ask first, so the age gate is enforced here and not only by what the page shows.
+ */
+export async function beginSignIn(): Promise<SignInStep> {
+  const answer = await ageAnswer();
+  if (answer === "under13") return { step: "blocked" };
+  if (answer !== "over13") return { step: "ask" };
+  await signIn("google", { redirectTo: "/dashboard" });
+  return { step: "ask" };
+}
+
+/** "Yes" in the age question: remember only that answer as a signed flag, then go to Google. An earlier "under 13" stays. */
+export async function confirmAgeAndSignIn() {
+  if ((await ageAnswer()) === "under13") redirect("/?error=under_13");
+  (await cookies()).set(AGE_COOKIE, signAge("over13", process.env.AUTH_SECRET ?? ""), {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: AGE_TTL_MS / 1000,
+  });
   await signIn("google", { redirectTo: "/dashboard" });
 }
 

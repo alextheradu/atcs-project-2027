@@ -98,6 +98,27 @@ test("special cases are available on a phone before starting a board", async ({ 
   await expect(page.getByRole("button", { name: "Start your board", exact: true })).toBeVisible();
 });
 
+test("any box takes an extra class, and an extra science sits in the Science row", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Start your board", exact: true }).click();
+
+  // The box opens the add panel on that grade, narrowed to that subject.
+  await cell(page, "Science", 12).getByRole("button", { name: "Add a class to Science, 12th grade", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add a course" });
+  await expect(picker.getByRole("combobox", { name: "Grade to add to" })).toHaveValue("12");
+  await expect(picker.getByText("Showing Science classes")).toBeVisible();
+  // AP Environmental Science counts toward no science requirement, so it is purely extra.
+  await picker.getByRole("textbox", { name: "Search courses" }).fill("AP Environmental Science");
+  await picker.getByRole("listitem").first().getByRole("button", { name: "Add", exact: true }).click();
+  await picker.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add a class", exact: true })).toBeEnabled();
+
+  await page.reload();
+  await expect(cell(page, "Science", 12).getByRole("button", { name: /^AP Environmental Science, / })).toBeVisible();
+  await expect(status(page)).toHaveText(/^5 of 120 credits\./);
+});
+
 test("Teacher Assistant length changes the saved credit total", async ({ page }) => {
   await signIn(page);
   await page.goto("/board");

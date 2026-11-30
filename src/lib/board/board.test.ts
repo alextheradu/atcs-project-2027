@@ -52,6 +52,16 @@ describe("rowFor", () => {
   it("groups the three sciences into one row", () => {
     expect(rowFor([tag("SCI_CHEM")])).toBe("science");
   });
+  it("puts an extra class with no tags in its department's row, so AP Chemistry sits in Science", () => {
+    expect(rowFor([], "SCIENCE")).toBe("science");
+    expect(rowFor([], "SOCIAL_STUDIES")).toBe("social");
+  });
+  it("lets a requirement tag win over the department, so Theater Arts sits in Arts", () => {
+    expect(rowFor([tag("ARTS")], "ENGLISH")).toBe("arts");
+  });
+  it("keeps a department with no row of its own in Electives", () => {
+    expect(rowFor([], "COMPUTER_SCIENCE")).toBe("elective");
+  });
 });
 
 describe("spotsFor", () => {

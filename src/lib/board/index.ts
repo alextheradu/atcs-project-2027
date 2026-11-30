@@ -10,7 +10,7 @@ export type RowKey = "english" | "math" | "science" | "social" | "language" | "p
 export type Grade = 9 | 10 | 11 | 12;
 export const GRADES: Grade[] = [9, 10, 11, 12];
 
-export interface BoardEntry { id: string; name: string; gradeLevel: number; tags: CourseTag[] }
+export interface BoardEntry { id: string; name: string; gradeLevel: number; tags: CourseTag[]; department?: string }
 export interface Spot { row: RowKey; kind: RequirementKind; gradeLevel: Grade; credits: number; label: string }
 export interface BoardCell { entryIds: string[]; spots: Spot[] }
 export interface BoardRow { key: RowKey; label: string; status: string; cells: Record<Grade, BoardCell> }
@@ -31,6 +31,15 @@ export const ROWS: { key: RowKey; label: string; kinds: RequirementKind[] }[] = 
 const ROW_OF = new Map<RequirementKind, RowKey>(ROWS.flatMap((r) => r.kinds.map((k) => [k, r.key] as const)));
 const ROW_INDEX = new Map<RowKey, number>(ROWS.map((r, i) => [r.key, i]));
 
+/**
+ * Where a class with no requirement tag sits: with its subject, so a fourth science or an extra history
+ * shows beside the required ones. Display only. It never counts toward the requirement.
+ * A department left out (Computer Science, Business) stays in Electives.
+ */
+const ROW_OF_DEPARTMENT: Record<string, RowKey> = {
+  ENGLISH: "english", MATH: "math", SCIENCE: "science", SOCIAL_STUDIES: "social", WORLD_LANGUAGE: "language",
+};
+
 /** What a spot asks for, in words a student uses. Fixed here so a long rule label never ends up on a tile. */
 export const KIND_NOUN: Record<RequirementKind, string> = {
   ENGLISH: "English", MATH: "math", SCI_BIO: "biology", SCI_CHEM: "chemistry", SCI_PHYS: "physics",
@@ -42,8 +51,8 @@ const spotLabel = (kind: RequirementKind) => `Pick ${/^[aeiou]/i.test(KIND_NOUN[
 /** One typical class: a half-year for Financial Literacy, a full year for everything else. In tenths. */
 const spotSize = (kind: RequirementKind) => (kind === "FIN_LIT" ? 25 : 50);
 
-/** The row a class sits in: its biggest requirement tag, ties broken by row order. No tags means Electives. */
-export function rowFor(tags: CourseTag[]): RowKey {
+/** The row a class sits in: its biggest requirement tag, ties broken by row order. No tags means its department's row, or Electives. */
+export function rowFor(tags: CourseTag[], department?: string): RowKey {
   let best: { row: RowKey; credits: number; index: number } | null = null;
   for (const t of tags) {
     const row = ROW_OF.get(t.kind);
@@ -52,7 +61,7 @@ export function rowFor(tags: CourseTag[]): RowKey {
     const index = ROW_INDEX.get(row) as number;
     if (!best || credits > best.credits || (credits === best.credits && index < best.index)) best = { row, credits, index };
   }
-  return best?.row ?? "elective";
+  return best?.row ?? (department ? ROW_OF_DEPARTMENT[department] : undefined) ?? "elective";
 }
 
 const toGrade = (g: number): Grade => Math.min(12, Math.max(9, g)) as Grade;
@@ -62,7 +71,7 @@ export function spotsFor(summary: GraduationSummary, entries: BoardEntry[], curr
   const missing = new Map(summary.kinds.map((k) => [k.kind, toTenths(k.missing)]));
   const spots: Spot[] = [];
   for (const row of ROWS) {
-    const filled = new Set(entries.filter((e) => rowFor(e.tags) === row.key).map((e) => e.gradeLevel));
+    const filled = new Set(entries.filter((e) => rowFor(e.tags, e.department) === row.key).map((e) => e.gradeLevel));
     const open = GRADES.filter((g) => g >= start && !filled.has(g));
     let i = 0;
     for (const kind of row.kinds) {
@@ -85,7 +94,7 @@ export function buildBoard(entries: BoardEntry[], summary: GraduationSummary, cu
   const unconfirmed = new Set(summary.kinds.filter((k) => k.provisional > 0).map((k) => k.kind));
   return ROWS.map((row) => {
     const cells = Object.fromEntries(GRADES.map((g) => [g, { entryIds: [], spots: [] } as BoardCell])) as Record<Grade, BoardCell>;
-    for (const e of entries) if (rowFor(e.tags) === row.key) cells[toGrade(e.gradeLevel)].entryIds.push(e.id);
+    for (const e of entries) if (rowFor(e.tags, e.department) === row.key) cells[toGrade(e.gradeLevel)].entryIds.push(e.id);
     const mine = spots.filter((s) => s.row === row.key);
     for (const s of mine) cells[s.gradeLevel].spots.push(s);
     // "Covered" means the plan meets the requirement once its planned classes are finished, not that they are done.

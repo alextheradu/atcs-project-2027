@@ -123,7 +123,7 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
   }, [entry]);
 
   const e = entry ?? shown;
-  const row = e ? ROWS.find((r) => r.key === rowFor(e.tags))! : null;
+  const row = e ? ROWS.find((r) => r.key === rowFor(e.tags, e.department))! : null;
   const flag = e ? tileFlag(e, result, warnings) : null;
   const coreq = warnings.filter((w) => w.code === "MISSING_COREQ");
   // A review is only for a class the student is close to qualifying for, not for warnings or a missing partner class.

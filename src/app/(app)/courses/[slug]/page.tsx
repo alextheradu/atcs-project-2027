@@ -94,7 +94,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const teacherAssistant = course.slug === TEACHER_ASSISTANT_SLUG;
   const canAdd = !!plan && isEditable(plan.status) && !onBoard && !course.archived && course.plannable && grades.length > 0;
   const tags = course.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional }));
-  const row = ROWS.find((r) => r.key === rowFor(tags))!;
+  const row = ROWS.find((r) => r.key === rowFor(tags, course.department))!;
   const leadsFrom = course.edgesTo.filter((e) => !e.from.archived);
   const leadsTo = course.edgesFrom.filter((e) => !e.to.archived);
 

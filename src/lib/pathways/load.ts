@@ -19,7 +19,7 @@ export type MapStatus = "COMPLETED" | "IN_PROGRESS" | "PLANNED";
 export async function loadMapClasses(slugs: string[]): Promise<Record<string, MapClass>> {
   const rows = await db.course.findMany({
     where: { slug: { in: slugs }, archived: false },
-    select: { slug: true, name: true, level: true, requirements: { select: { kind: true, credits: true, provisional: true } } },
+    select: { slug: true, name: true, level: true, department: true, requirements: { select: { kind: true, credits: true, provisional: true } } },
   });
   return Object.fromEntries(
     rows.map((c) => [
@@ -28,7 +28,7 @@ export async function loadMapClasses(slugs: string[]): Promise<Record<string, Ma
         slug: c.slug,
         name: c.name,
         level: c.level,
-        row: rowFor(c.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional }))),
+        row: rowFor(c.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional })), c.department),
       },
     ]),
   );

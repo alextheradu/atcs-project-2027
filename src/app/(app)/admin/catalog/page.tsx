@@ -104,7 +104,7 @@ export default async function CatalogAdmin({ searchParams }: { searchParams: Pro
                       const prov = c.requirements.some((r) => r.provisional);
                       return (
                         <li key={c.id} className="group/row flex items-center gap-2">
-                          <Link href={`/admin/catalog/${c.id}`} className={cn("flex min-w-0 flex-1 items-center gap-3 py-2.5", `subject-${rowFor(tags)}`)}>
+                          <Link href={`/admin/catalog/${c.id}`} className={cn("flex min-w-0 flex-1 items-center gap-3 py-2.5", `subject-${rowFor(tags, c.department)}`)}>
                             <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full bg-[var(--tile-ink)]", c.archived && "opacity-40")} />
                             <span className="min-w-0 flex-1">
                               <span className={cn("block truncate text-[15px] font-medium", c.archived && "text-muted")}>{c.name}</span>

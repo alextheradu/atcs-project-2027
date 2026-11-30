@@ -51,16 +51,22 @@ test("landing page asks for age before sign-in, and onboarding asks again", asyn
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   const google = page.getByRole("button", { name: "Continue with Google", exact: true });
-  await expect(google).toBeDisabled();
-  // The answer is stored as a cookie by a server action, so wait for it before clearing cookies.
-  await clickAndSettle(page, page.getByRole("button", { name: "13 or older", exact: true }));
-  await expect(google).toBeEnabled();
-
-  await page.context().clearCookies();
-  await page.reload();
-  await clickAndSettle(page, page.getByRole("button", { name: "Under 13", exact: true }));
+  // The age question is not on the page. It comes up when the button is clicked.
+  await expect(page.getByText("Are you 13 or older?")).toBeHidden();
+  await clickAndSettle(page, google);
+  const ask = page.getByRole("dialog", { name: "Are you 13 or older?" });
+  await expect(ask.getByRole("button", { name: "Yes, I am 13 or older", exact: true })).toBeVisible();
+  // The answer is stored as a cookie by a server action, so wait for it before reloading.
+  await clickAndSettle(page, ask.getByRole("button", { name: "No, I am under 13", exact: true }));
+  await expect(ask).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Come back when you are 13." })).toBeVisible();
   await expect(google).toHaveCount(0);
+
+  // The block is the server's, not the page's: after a reload the button is back, and clicking it gets the same answer.
+  await page.reload();
+  await clickAndSettle(page, google);
+  await expect(page.getByRole("status").filter({ hasText: "Come back when you are 13." })).toBeVisible();
+  await expect(ask).toBeHidden();
 
   // A fresh browser (no age cookie) signs in and has to confirm age inside onboarding.
   await page.context().clearCookies();

@@ -157,6 +157,7 @@ Flat. Depth is one step of fill (page, Fill, Fill 2). The only shadows are the p
 - Grid: `150px` row headers plus four grade columns. Row header: subject name in its ink, then "Done", "N more" or "Any class".
 - **Tile** (`.tile` plus `.subject-<key>`): class name, credits and status in the subject ink, and a dot plus words for one problem ("Needs its partner class", "Check details", "Not offered in 11th").
 - **Empty spot** (`.tile-empty`): an outline that says what goes there ("+ Pick a physics class"). Hover turns the outline blue. Clicking opens the add panel filtered to that requirement.
+- **Add more** ("+ Add"): every box takes extra classes, covered or not. A quiet text button that shows when the box is hovered or focused (always on touch) and opens the add panel on that grade, narrowed to that row. A class with no requirement tag sits in its department's row (AP Chemistry in Science), display only.
 - **Class sheet**: a side sheet (bottom sheet on phones) with move-to-grade buttons, status, grade, credits, the eligibility details, placement review, and remove.
 - Phones: a 9th / 10th / 11th / 12th / All switcher. "All" shows the board as small colored blocks.
 
