@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { rowFor } from "@/lib/board";
 import { formatCredits } from "@/lib/credits";
 import { PARTNER_LABEL, displayStatus, type EvalResult } from "@/lib/eligibility";
@@ -72,11 +72,29 @@ function tileLabel(entry: EntryView, result?: EvalResult, warnings?: PlanWarning
   return `${entry.name}, ${formatCredits(entry.credits)} credits${status ? `, ${status}` : ""}${flag ? `. ${flag.text}${flag.reason ? `. ${flag.reason}` : ""}` : ""}. Open options.`;
 }
 
+/**
+ * One tap removal for a planned class. It sits at the bottom corner, clear of the "+" on the box's top corner.
+ * Quiet until the tile is pointed at or focused, always there on touch.
+ */
+function QuickRemove({ entry, onRemove }: { entry: EntryView; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove ${entry.name} from ${entry.gradeLevel}th grade`}
+      className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-bg/70 text-fg opacity-0 transition-opacity duration-150 hover:bg-bg focus-visible:opacity-100 group-hover/tile:opacity-100 [@media(hover:none)]:opacity-100"
+    >
+      <X aria-hidden size={13} strokeWidth={2.5} />
+    </button>
+  );
+}
+
 /** A class on the Board. Click to open its sheet; drag (pointer or touch) to another grade. */
-export function DraggableTile({ entry, result, warnings, disabled, onOpen }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; disabled: boolean; onOpen: () => void }) {
+export function DraggableTile({ entry, result, warnings, disabled, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; disabled: boolean; onOpen: () => void; onRemove?: () => void }) {
   const pending = entry.id.startsWith("tmp-");
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: entry.id, disabled: disabled || pending });
   return (
+    <div className="group/tile relative">
     <button
       ref={setNodeRef}
       type="button"
@@ -88,17 +106,22 @@ export function DraggableTile({ entry, result, warnings, disabled, onOpen }: { e
     >
       <TileBody entry={entry} result={result} warnings={warnings} />
     </button>
+    {onRemove && !pending && !isDragging && <QuickRemove entry={entry} onRemove={onRemove} />}
+    </div>
   );
 }
 
 /** Same tile without drag, for the phone layout and read-only views. */
-export function StaticTile({ entry, result, warnings, onOpen }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; onOpen?: () => void }) {
+export function StaticTile({ entry, result, warnings, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; onOpen?: () => void; onRemove?: () => void }) {
   const cls = cn("tile", subjectClass(entry));
   if (!onOpen) return <div className={cls}><TileBody entry={entry} result={result} warnings={warnings} /></div>;
   return (
-    <button type="button" onClick={onOpen} className={cls} aria-label={tileLabel(entry, result, warnings)}>
-      <TileBody entry={entry} result={result} warnings={warnings} />
-    </button>
+    <div className="group/tile relative">
+      <button type="button" onClick={onOpen} className={cls} aria-label={tileLabel(entry, result, warnings)}>
+        <TileBody entry={entry} result={result} warnings={warnings} />
+      </button>
+      {onRemove && !entry.id.startsWith("tmp-") && <QuickRemove entry={entry} onRemove={onRemove} />}
+    </div>
   );
 }
 

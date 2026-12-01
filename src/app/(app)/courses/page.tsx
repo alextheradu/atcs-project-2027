@@ -67,7 +67,7 @@ export default async function Courses({ searchParams }: { searchParams: Params }
 
   const parsed = courseFilterSchema.safeParse({
     q: pick("q"), department: pick("department"), level: pick("level"), duration: pick("duration"),
-    grade: pick("grade"), interest: pick("interest"),
+    credits: pick("credits"), grade: pick("grade"), interest: pick("interest"),
   });
   const filter = parsed.success ? parsed.data : {};
   const filtered = Object.values(filter).some((v) => v !== undefined && v !== "");
@@ -122,7 +122,13 @@ export default async function Courses({ searchParams }: { searchParams: Params }
           <option value="FULL">Full year</option>
           <option value="HALF">Half year</option>
         </select>
-        <select className={cn(sel, "col-span-2 lg:col-span-1")} name="interest" defaultValue={filter.interest ?? ""} aria-label="Interest">
+        <select className={sel} name="credits" defaultValue={filter.credits ?? ""} aria-label="Credits">
+          <option value="">Any credits</option>
+          <option value="2.5">2.5 credits</option>
+          <option value="5">5 credits</option>
+          <option value="more">More than 5</option>
+        </select>
+        <select className={sel} name="interest" defaultValue={filter.interest ?? ""} aria-label="Interest">
           <option value="">Any interest</option>
           {interests.map((i) => <option key={i.id} value={i.slug}>{i.label}</option>)}
         </select>

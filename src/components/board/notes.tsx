@@ -18,6 +18,21 @@ function Note({ dot = "bg-accent", children, action }: { dot?: string; children:
   );
 }
 
+/**
+ * Says so while the Board still holds classes the starter plan put there from an 8th grader's own answers.
+ * The words are the spec's: based on self-reported info, a draft, and never a placement.
+ */
+export async function StarterNote({ userId }: { userId: string }) {
+  const starter = await db.planEntry.count({ where: { source: "STARTER", status: "PLANNED", plan: { ownerId: userId, isPrimary: true } } });
+  if (starter === 0) return null;
+  return (
+    <Note dot="bg-yellow">
+      <span className="font-medium">Starter draft.</span>
+      <span className="text-muted"> Based on self-reported info. {starter === 1 ? "One class here is" : `${starter} classes here are`} likely a fit or worth considering, not a placement. A supervisor decides your real classes.</span>
+    </Note>
+  );
+}
+
 /** Unread notices, one line each, with a way to dismiss. Used on the Board and on Students. */
 export async function UnreadNotes({ userId }: { userId: string }) {
   const items = await db.notification.findMany({ where: { userId, readAt: null }, orderBy: { createdAt: "desc" }, take: 5 });

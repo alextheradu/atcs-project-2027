@@ -255,6 +255,16 @@ describe("approved appeal", () => {
   it("overrides a locked miss too", () => {
     expect(evaluate(rule, ctx(11, [], { approvedAppeal: true })).viaAppeal).toBe(true);
   });
+  it("covers a requirement only a person can confirm", () => {
+    const manual: Rule = { type: "all", rules: [rule, { type: "manual", label: "Teacher recommendation" }] };
+    const before = evaluate(manual, ctx(11, [done("pre-calculus", "A")]));
+    expect(before.status).toBe("ELIGIBLE");
+    expect(before.notes.length).toBe(1);
+    const after = evaluate(manual, ctx(11, [done("pre-calculus", "A")], { approvedAppeal: true }));
+    expect(after.viaAppeal).toBe(true);
+    expect(after.notes).toEqual([]);
+    expect(after.summary).toBe("Approved through a placement review.");
+  });
   it("does not claim an appeal when none was needed", () => {
     const r = evaluate(rule, ctx(11, [done("pre-calculus", "A")], { approvedAppeal: true }));
     expect(r.status).toBe("ELIGIBLE");

@@ -39,6 +39,8 @@ npm run e2e                   # Playwright, needs Postgres and DEV_AUTH=true
 | `SIGNUP_MODE_DEFAULT` | no | `DOMAIN_ALLOWLIST` (default), `OPEN` or `INVITE_ONLY`. Admins can change it later. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Sends through the Resend API. When set it wins over SMTP. `EMAIL_FROM` must be on a domain verified in Resend. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | for email | Used when `RESEND_API_KEY` is empty. Any SMTP server. Port 587 (default) must offer STARTTLS; 465 uses implicit TLS. `SMTP_SECURE=true` forces implicit TLS on another port. Without a provider and sender, email deliveries are marked failed and not retried. In-app notifications still work. |
+| `SMTP_REQUIRE_TLS` | no | Set to `false` only for a local test server with no STARTTLS (Mailpit). Leave unset in production. |
+| `APP_URL` | no | Origin for links in emails and push. Falls back to `AUTH_URL`. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | for push | `npx web-push generate-vapid-keys`. Subject is a `mailto:` contact. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | for push | Same value as `VAPID_PUBLIC_KEY`. Baked in at build time, so pass it as a Docker build argument. |
 | `CRON_SECRET` | yes | At least 16 characters (`openssl rand -hex 32`). Shorter or empty rejects every cron call. |

@@ -8,11 +8,11 @@ import { PageHeader, Section } from "@/components/ui/page";
 import { requirePageRole } from "@/lib/auth/page";
 import { DEPT_LABEL } from "@/lib/catalog/labels";
 import { db } from "@/lib/db";
-import { canReview, isDecidable, STATUS_LABEL, type AppealStatus } from "@/lib/appeals/rules";
+import { canReview, canView, isDecidable, STATUS_LABEL, type AppealStatus } from "@/lib/appeals/rules";
 import { gradeLabel } from "@/lib/plans/view";
 
 export default async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePageRole("SUPERVISOR", "ADMIN");
+  const user = await requirePageRole("COUNSELOR", "SUPERVISOR", "ADMIN");
   const { id } = await params;
   if (!/^[a-z0-9]{1,64}$/i.test(id)) notFound();
   const appeal = await db.appeal.findUnique({
@@ -20,7 +20,9 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
     include: { targetCourse: { select: { name: true, prereqText: true } }, answers: true, student: { select: { name: true, email: true } } },
   });
   // Another department's request looks like it does not exist.
-  if (!appeal || !canReview(user, appeal.department) || appeal.status === "DRAFT") notFound();
+  if (!appeal || !canView(user, appeal) || appeal.status === "DRAFT") notFound();
+  // Counselors read a request. Only a supervisor of the department, or an admin, decides it.
+  const decides = canReview(user, appeal.department);
   const status = appeal.status as AppealStatus;
   const unmet = (appeal.unmetRules as { message: string }[] | null) ?? [];
 
@@ -54,7 +56,9 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
             {appeal.answers.length === 0 && <p className="text-[13px] text-muted">No answers were given.</p>}
           </dl>
         </Section>
-        {isDecidable(status) ? (
+        {isDecidable(status) && !decides ? (
+          <Section title="Decision"><p className="text-sm text-muted">Waiting on the {DEPT_LABEL[appeal.department]} supervisor.</p></Section>
+        ) : isDecidable(status) ? (
           <Section title="Your decision"><DecisionForm appealId={appeal.id} status={status} /></Section>
         ) : (
           appeal.decisionNote && <Section title="Decision note"><p className="whitespace-pre-wrap text-sm">{appeal.decisionNote}</p></Section>

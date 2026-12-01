@@ -70,9 +70,12 @@ export function canReview(actor: Actor, department: string): boolean {
   return actor.role === "SUPERVISOR" && actor.departments.includes(department);
 }
 
-/** A student reads only their own appeal. Reviewers read the ones they may decide. */
+/**
+ * A student reads only their own appeal. Reviewers read the ones they may decide. Counselors read any student's
+ * (they see every student, DECISIONS 2026-10-28) but never decide: `canReview` stays false for them.
+ */
 export function canView(actor: Actor, appeal: { studentId: string; department: string }): boolean {
-  return actor.id === appeal.studentId || canReview(actor, appeal.department);
+  return actor.id === appeal.studentId || actor.role === "COUNSELOR" || canReview(actor, appeal.department);
 }
 
 export interface UnmetItem {

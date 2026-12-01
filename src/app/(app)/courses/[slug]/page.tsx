@@ -1,7 +1,10 @@
 export const instant = false;
 
+import { WantButton } from "@/components/catalog/want-button";
+import { parsePlanPrefs } from "@/lib/recommend/prefs";
 import Link from "next/link";
 import { Hint } from "@/components/ui/hint";
+import { HINTS } from "@/lib/learn/content";
 import { notFound } from "next/navigation";
 import { StartAppealButton } from "@/components/appeals/start-button";
 import { AddToBoardButton } from "@/components/catalog/add-to-board-button";
@@ -61,7 +64,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const nameRows = wanted.length ? await db.course.findMany({ where: { slug: { in: wanted } }, select: { slug: true, name: true } }) : [];
   // Names of the rule's classes plus the student's own, so "You took X, but this needs Y" can name both.
   const names = { ...Object.fromEntries((plan?.entries ?? []).map((e) => [e.course.slug, e.course.name])), ...Object.fromEntries(nameRows.map((c) => [c.slug, c.name])) };
-  const profile = plan ? await db.studentProfile.findUnique({ where: { userId: user.id }, select: { eighthMath: true, eighthMathGrade: true, currentGrade: true } }) : null;
+  const profile = plan ? await db.studentProfile.findUnique({ where: { userId: user.id }, select: { eighthMath: true, eighthMathGrade: true, currentGrade: true, planPrefs: true } }) : null;
   const placements: PlanCourse[] = (plan?.entries ?? []).map((e) => ({
     key: e.id, slug: e.course.slug, name: e.course.name, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade,
     rules: null, prereqText: null, approvedAppeal: e.overrideAppealId !== null,
@@ -108,9 +111,11 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">{course.name}</h1>
           {course.archived && <Badge tone="locked">Archived</Badge>}
         </div>
-        <p className="mt-1 text-[15px] text-muted">
-          {LEVEL_LABEL[course.level]}, <span className="num">{teacherAssistant ? TEACHER_ASSISTANT_CREDITS : fmtCredits(course.credits)}</span> credits, {teacherAssistant ? "half or full year" : course.duration === "HALF" ? "half year" : "full year"}
-          {grades.length > 0 && <>, grades <span className="num">{grades.join(", ")}</span></>}
+        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted">
+          <span>{LEVEL_LABEL[course.level]}, <span className="num">{teacherAssistant ? TEACHER_ASSISTANT_CREDITS : fmtCredits(course.credits)}</span> credits, {teacherAssistant ? "half or full year" : course.duration === "HALF" ? "half year" : "full year"}
+          {grades.length > 0 && <>, grades <span className="num">{grades.join(", ")}</span></>}</span>
+          {/* The onboarding explainers, as the spec asks: the same words as the learn cards and Help. */}
+          <Hint label="About levels and credits">{HINTS.levels} {HINTS.credits}</Hint>
         </p>
       </header>
 
@@ -131,7 +136,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           {answer.detail && !(focusFit && ways.length > 0) && <p className="mt-1.5 pl-[22px] text-[15px] text-muted">{answer.detail}</p>}
           {answer.note && <p className="mt-1.5 pl-[22px] text-[15px] text-muted">The school also decides: {answer.note}</p>}
           {answer.missing && <p className="mt-1.5 pl-[22px] text-[15px] text-muted">{answer.missing}</p>}
-          {askPrior && <div className="mt-3 pl-[22px]"><PriorMathField initial={profile ?? undefined} /></div>}
+          {askPrior && <div className="mt-3 pl-[22px]"><PriorMathField initial={profile ? { eighthMath: profile.eighthMath, eighthMathGrade: profile.eighthMathGrade } : undefined} /></div>}
           {focusFit && ways.length > 0 && <div className="mt-4 pl-[22px]"><WaysIn ways={ways} names={names} gradeLevel={focusFit.grade} onBoard={boardSlugs} /></div>}
         </div>
       )}
@@ -153,6 +158,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               On your board in {onBoard.gradeLevel}th grade. <Link href="/board" className="font-medium text-accent-ink hover:underline">Open my board</Link>
             </p>
           )}
+          {canAdd && profile && <WantButton slug={course.slug} initial={parsePlanPrefs(profile.planPrefs).wanted.includes(course.slug)} />}
           {canAsk && <StartAppealButton slug={course.slug} className="btn" />}
           {canEdit && <Link className="btn btn-ghost" href={`/admin/catalog/${course.id}`}>Edit in catalog</Link>}
         </div>
@@ -165,7 +171,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
             <section>
               <div className="mb-2 flex items-center gap-1.5">
                 <h2 className="eyebrow">What it takes</h2>
-                <Hint label="About these requirements">From the Program of Studies. The school decides placement.</Hint>
+                <Hint label="About these requirements">From the Program of Studies. The school decides placement. {HINTS.pathways}</Hint>
               </div>
               {course.prereqText ? (
                 <ul className="flex max-w-[65ch] flex-col gap-0.5">

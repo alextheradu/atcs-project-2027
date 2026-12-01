@@ -59,6 +59,8 @@ export const courseFilterSchema = z.object({
   department: z.enum(DEPARTMENTS).optional(),
   level: z.enum(LEVELS).optional(),
   duration: z.enum(["FULL", "HALF"]).optional(),
+  /** Credits as strings, never floats: 2.5, 5, or anything above 5 (the two-period and internship classes). */
+  credits: z.enum(["2.5", "5", "more"]).optional(),
   grade: z.coerce.number().int().min(9).max(12).optional(),
   interest: z.string().regex(/^[a-z0-9-]+$/).max(60).optional(),
   includeArchived: z.boolean().optional(),

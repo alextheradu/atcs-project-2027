@@ -373,6 +373,8 @@ model StudentProfile {
   selfReported       Boolean      @default(true)
   honestyConfirmedAt DateTime?
   snapshotExpiresAt  DateTime?
+  /// Suggestion answers: free time per year, level preference per subject, wanted electives. See src/lib/recommend/prefs.ts.
+  planPrefs          Json?
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

@@ -33,6 +33,7 @@ export default async function Onboarding() {
     <main className="min-h-dvh px-4 py-14">
       <DraftProvider userId={user.id}><Wizard
         startStep={profile ? Math.max(startStep, 0) : 0}
+        reprompt={!!row?.onboardedAt && !!profile && user.role !== "ADMIN"}
         cohort={profile?.cohort ?? null}
         needsAgeBox
         interests={interests}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarize, type CourseTag, type RequirementKind, type RequirementRuleInput, type TrackedEntry } from "@/lib/requirements";
-import { buildBoard, rowFor, spotsFor, statusSentence, type BoardEntry } from "./index";
+import { buildBoard, emptyPastGrades, rowFor, spotsFor, statusSentence, type BoardEntry } from "./index";
 
 const RULES: RequirementRuleInput[] = [
   { kind: "ENGLISH", label: "English", requiredCredits: 20 },
@@ -88,9 +88,31 @@ describe("spotsFor", () => {
   it("uses 'an' before a vowel", () => {
     expect(spotsFor(summaryOf([], only("ENGLISH", 5)), [], 9)[0].label).toBe("Pick an English class");
   });
-  it("never places a spot before the student's current grade", () => {
+  it("keeps spots in the years ahead when they fit there", () => {
     const spots = spotsFor(summaryOf([], only("ENGLISH", 10)), [], 11);
     expect(spots.map((s) => s.gradeLevel)).toEqual([11, 12]);
+    expect(spots.some((s) => s.past)).toBe(false);
+  });
+  it("puts what does not fit ahead into empty finished years, asking what the student took", () => {
+    const spots = spotsFor(summaryOf([], only("ENGLISH", 20)), [], 11);
+    expect(spots.map((s) => s.gradeLevel)).toEqual([9, 10, 11, 12]);
+    expect(spots.map((s) => s.past ?? false)).toEqual([true, true, false, false]);
+    expect(spots[0].label).toBe("Add the English class you took");
+    expect(spots[2].label).toBe("Pick an English class");
+  });
+  it("uses the nearest empty finished year first", () => {
+    const spots = spotsFor(summaryOf([], only("MATH", 15)), [], 11);
+    expect(spots.map((s) => s.gradeLevel)).toEqual([10, 11, 12]);
+  });
+  it("skips a finished year that already has a class in that row", () => {
+    const e = [course(9, [tag("ENGLISH")])];
+    const spots = spotsFor(summaryOf(e, only("ENGLISH", 20)), e, 11);
+    expect(spots.map((s) => s.gradeLevel)).toEqual([10, 11, 12]);
+  });
+  it("still uses a finished year that has classes in other rows", () => {
+    const e = [course(9, [tag("ENGLISH")]), course(10, [tag("ENGLISH")])];
+    const spots = spotsFor(summaryOf(e, [...only("ENGLISH", 10), ...only("PE_HEALTH", 20)]), e, 11);
+    expect(spots.map((s) => [s.gradeLevel, s.past ?? false])).toEqual([[9, true], [10, true], [11, false], [12, false]]);
   });
   it("skips grades that already have a class in that row", () => {
     const e = [course(9, [tag("PE_HEALTH")]), course(11, [tag("PE_HEALTH")])];
@@ -98,7 +120,8 @@ describe("spotsFor", () => {
     expect(spots.map((s) => s.gradeLevel)).toEqual([10, 12]);
   });
   it("stacks extra spots in 12th grade and drops none", () => {
-    const spots = spotsFor(summaryOf([], only("MATH", 15)), [], 12);
+    const e = [course(9, [tag("MATH")]), course(10, [tag("MATH")]), course(11, [tag("MATH")])];
+    const spots = spotsFor(summaryOf(e, only("MATH", 30)), e, 12);
     expect(spots.map((s) => s.gradeLevel)).toEqual([12, 12, 12]);
   });
   it("starts at 9th grade when the current grade is unknown", () => {
@@ -119,6 +142,15 @@ describe("spotsFor", () => {
   });
 });
 
+describe("emptyPastGrades", () => {
+  it("lists finished years with nothing on the Board", () => {
+    expect(emptyPastGrades([], 11)).toEqual([9, 10]);
+    expect(emptyPastGrades([{ gradeLevel: 9 }], 11)).toEqual([10]);
+    expect(emptyPastGrades([], 9)).toEqual([]);
+    expect(emptyPastGrades([], null)).toEqual([]);
+  });
+});
+
 describe("buildBoard", () => {
   it("puts each entry in exactly one cell", () => {
     const e = [...fullPlan(), course(12, []), course(11, [tag("SOCIAL_STUDIES"), tag("ENGLISH")])];
@@ -136,6 +168,7 @@ describe("buildBoard", () => {
     expect(math.cells[11].spots).toHaveLength(1);
     expect(math.cells[12].spots).toHaveLength(1);
     expect(math.cells[9].spots).toHaveLength(0);
+    expect(math.cells[10].spots).toHaveLength(0);
   });
   it("says Done for a met row and how many are left otherwise", () => {
     const e = fullPlan().filter((x) => !x.tags.some((t) => t.kind === "SCI_PHYS"));

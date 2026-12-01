@@ -9,7 +9,7 @@
 - `/courses`, `/courses/[slug]` browse and search with filters, eligibility badge, pathway links
 - `/pathways` redirects to `/courses?view=pathways`, the pathway maps
 - `/import` transcript import and manual bulk add
-- `/appeals`, `/appeals/new`, `/appeals/[id]`
+- `/appeals`, `/appeals/[id]`. `/appeals/new?course=slug` redirects to that class page, where a request starts.
 - `/review` supervisor queue for appeals, counselor queue for plans
 - `/counselor` dashboard (off-track students, course demand)
 - `/admin/catalog`, `/admin/rules`, `/admin/users`, `/admin/timeline`, `/admin/appeal-questions`, `/admin/deletions`, `/admin/settings` (signup mode, allowed domains, requirement thresholds)

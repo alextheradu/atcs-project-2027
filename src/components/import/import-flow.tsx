@@ -111,7 +111,7 @@ export function ImportFlow({ plans, courses, aliases }: Props) {
     const suggestions = chosen.filter((l) => l.courseId !== l.autoCourseId || l.via === "fuzzy").map((l) => ({ title: l.title, courseId: l.courseId }));
     start(async () => {
       try {
-        const r = await confirmImport({ planId, rows, suggestions, missing: missing.map((l) => ({ title: l.title })) });
+        const r = await confirmImport({ planId, rows, suggestions, missing: missing.map((l) => ({ title: l.title })), classOf: parsed?.classOf ?? null });
         if (r.ok) { parsedDraft.commit(parsed, null); lineDraft.commit(lines, []); setDone(r.data ?? null); }
         else setError(r.error);
       } catch { setError(SAVE_INTERRUPTED); }

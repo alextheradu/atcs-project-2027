@@ -50,21 +50,23 @@ export default async function Students({ searchParams }: { searchParams: Promise
   const showDecided = params.show === "done";
 
   // Supervisors only ever see their own departments. Admins see everything.
+  // Counselors read every request but decide none.
+  const readsAppeals = decides || user.role === "COUNSELOR";
   const scope = user.role === "SUPERVISOR" ? { department: { in: user.departments } } : {};
   const [data, appeals] = await Promise.all([
     plansRole ? loadCounselor({ gradYear, sort }) : null,
-    decides
+    readsAppeals
       ? db.appeal.findMany({
           where: { status: showDecided ? { in: ["APPROVED", "DENIED"] } : { in: ["SUBMITTED", "UNDER_REVIEW"] }, ...scope },
           orderBy: showDecided ? { decidedAt: "desc" } : { submittedAt: "asc" },
           take: 200,
-          include: { targetCourse: { select: { name: true } } },
+          include: { targetCourse: { select: { name: true } }, student: { select: { name: true, email: true } } },
         })
       : [],
   ]);
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: "look", label: "Needs a look", count: (data?.pending.length ?? 0) + (showDecided ? 0 : appeals.length) },
+    { key: "look", label: "Needs a look", count: (data?.pending.length ?? 0) + (showDecided || !decides ? 0 : appeals.length) },
     ...(data ? [{ key: "gaps" as const, label: "Graduation gaps", count: data.offTrack.length }, { key: "demand" as const, label: "Course demand" }] : []),
   ];
   const tab: Tab = tabs.some((t) => t.key === params.tab) ? (params.tab as Tab) : "look";
@@ -115,15 +117,16 @@ export default async function Students({ searchParams }: { searchParams: Promise
             </section>
           )}
 
-          {decides && (
+          {readsAppeals && (
             <section>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className="eyebrow">{showDecided ? "Decided placement reviews" : "Placement reviews to decide"}</h2>
+                <h2 className="eyebrow">{showDecided ? "Decided placement reviews" : decides ? "Placement reviews to decide" : "Open placement reviews"}</h2>
                 <Link href={showDecided ? "/students?tab=look" : "/students?tab=look&show=done"} className="text-[14px] font-medium text-accent-ink hover:underline">
                   {showDecided ? "Show open reviews" : "Show decided reviews"}
                 </Link>
               </div>
               {user.role === "SUPERVISOR" && <p className="mb-2 text-[14px] text-muted">For classes in your departments.</p>}
+              {!decides && <p className="mb-2 text-[14px] text-muted">Read only. The department supervisor decides.</p>}
               {appeals.length === 0 ? <Empty>{showDecided ? "No decisions yet." : "Nothing waiting."}</Empty> : (
                 <ul className="list list-hover">
                   {appeals.map((a) => (
@@ -131,7 +134,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
                       <Link href={`/review/${a.id}`} className="flex items-center justify-between gap-4 py-2.5">
                         <span className="min-w-0">
                           <span className="block truncate text-[15px] font-medium">{a.targetCourse.name}</span>
-                          <span className="block text-[13px] text-muted">{DEPT_LABEL[a.department]}{a.submittedAt ? `, sent ${date(a.submittedAt)}` : ""}</span>
+                          <span className="block text-[13px] text-muted">{!decides && (a.student.name ?? a.student.email) ? `${a.student.name ?? a.student.email}, ` : ""}{DEPT_LABEL[a.department]}{a.submittedAt ? `, sent ${date(a.submittedAt)}` : ""}</span>
                         </span>
                         <Badge tone={TONE[a.status as AppealStatus]}>{STATUS_LABEL[a.status as AppealStatus]}</Badge>
                       </Link>
@@ -148,7 +151,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
         <section>
           {yearFilter}
           <p className="mb-4 flex items-center gap-1.5 text-[14px] text-muted">
-            {data.offTrack.length} of {data.scanned} students have something open.
+            {data.offTrack.length} of {data.scanned} students have something open.{data.capped ? ` Showing the ${data.scanned} boards changed most recently.` : ""}
             <Hint label="About gaps">A board counts finished and planned classes, so younger students start with gaps.</Hint>
           </p>
           {data.offTrack.length === 0 ? <Empty>Every board covers graduation.</Empty> : (

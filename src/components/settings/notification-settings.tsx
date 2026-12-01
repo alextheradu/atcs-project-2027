@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { DraftNotice, SAVE_INTERRUPTED, useDraftState } from "@/components/draft-state";
+import { clearInstall, getInstall, subscribeInstall } from "@/components/pwa-install";
 import { Button } from "@/components/ui/button";
 import { Row, Rows, Section } from "@/components/ui/page";
 import { KIND_LABEL, isEmailLocked, type Kind, type Pref } from "@/lib/notify/policy";
@@ -22,7 +23,6 @@ const b64ToBytes = (s: string) => {
 const toB64 = (buf: ArrayBuffer | null) => (buf ? btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "");
 
 type Msg = { ok: boolean; text: string; at: "save" | "device" };
-type Install = Event & { prompt: () => Promise<void> };
 
 interface Caps {
   ios: boolean;
@@ -48,7 +48,7 @@ export function NotificationSettings({ kinds, initial, devices }: Props) {
   const caps = useSyncExternalStore(noSubscribe, readCaps, () => null);
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const [install, setInstall] = useState<Install | null>(null);
+  const install = useSyncExternalStore(subscribeInstall, getInstall, () => null);
   const ios = caps?.ios ?? false;
   const standalone = caps?.standalone ?? false;
   const pushState: "unsupported" | "off" | "on" | "denied" = !caps ? "off" : !caps.supported ? "unsupported" : caps.denied || blocked ? "denied" : subscribed ? "on" : "off";
@@ -58,11 +58,6 @@ export function NotificationSettings({ kinds, initial, devices }: Props) {
     if (!supported) return;
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setSubscribed(!!s)).catch(() => {});
   }, [supported]);
-  useEffect(() => {
-    const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as Install); };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
 
   const set = (kind: Kind, key: "email" | "push", v: boolean) => setPrefs({ ...prefs, [kind]: { ...prefs[kind], [key]: v } });
 
@@ -162,7 +157,7 @@ export function NotificationSettings({ kinds, initial, devices }: Props) {
             description={standalone ? "You are using the installed app." : "Opens like an app, with its own icon."}
             hint={standalone || install ? undefined : ios ? "Tap Share, then Add to Home Screen." : "Use your browser menu and choose Install app, or Add to Home Screen."}
           >
-            {!standalone && install && <Button size="sm" disabled={pending} onClick={() => install.prompt().then(() => setInstall(null))}>Install</Button>}
+            {!standalone && install && <Button size="sm" disabled={pending} onClick={() => install.prompt().then(clearInstall, clearInstall)}>Install</Button>}
           </Row>
         </Rows>
         {note("device")}

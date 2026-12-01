@@ -37,8 +37,9 @@ test("a supervisor sees only placement reviews", async ({ page }) => {
 
 test("old staff pages redirect, and hidden admin tabs stay refused", async ({ page }) => {
   await signIn(page, "COUNSELOR");
+  // The old counselor dashboard was mostly course demand, so its address opens that tab.
   await page.goto("/counselor");
-  await page.waitForURL(/\/students$/);
+  await page.waitForURL(/\/students\?tab=demand$/);
   await page.goto("/board");
   await page.waitForURL(/\/students$/);
   // The app shell streams, so a refusal shows the not-found page rather than a 404 status.
@@ -47,6 +48,9 @@ test("old staff pages redirect, and hidden admin tabs stay refused", async ({ pa
 
   await signIn(page, "SUPERVISOR", "&dept=MATH");
   await page.goto("/review");
+  await page.waitForURL(/\/students$/);
+  // Each staff role is sent on from the other's old page too, never to a not-found page.
+  await page.goto("/counselor");
   await page.waitForURL(/\/students$/);
   await page.goto("/admin/catalog");
   await expect(page.getByRole("heading", { name: "This page is out of reach." })).toBeVisible();

@@ -33,6 +33,20 @@ beforeEach(() => {
 });
 
 describe("applyToExistingUser", () => {
+  it("never demotes the last admin, even through a grant for one of their linked emails", async () => {
+    fakeDb.user.findUnique.mockResolvedValue({ id: "u", role: "ADMIN", departments: [] });
+    fakeDb.user.count.mockResolvedValue(1);
+    await applyToExistingUser("u", "linked@gmail.com", result({ role: "STUDENT", source: "grant" }));
+    expect(fakeDb.user.update).not.toHaveBeenCalled();
+    expect(fakeDb.roleGrant.updateMany).not.toHaveBeenCalled();
+    expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.role_grant_blocked_last_admin", entityId: "u" }));
+  });
+  it("lets a grant change an admin's role when another admin remains", async () => {
+    fakeDb.user.findUnique.mockResolvedValue({ id: "u", role: "ADMIN", departments: [] });
+    fakeDb.user.count.mockResolvedValue(2);
+    await applyToExistingUser("u", "a@pascack.org", result({ role: "COUNSELOR", source: "grant" }));
+    expect(fakeDb.user.update).toHaveBeenCalled();
+  });
   it("does nothing when the policy leaves the role alone", async () => {
     await applyToExistingUser("u", "a@pascack.org", result({ role: null, source: "existing" }));
     expect(fakeDb.user.update).not.toHaveBeenCalled();

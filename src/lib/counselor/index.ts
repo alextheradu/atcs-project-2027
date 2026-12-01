@@ -1,5 +1,7 @@
 /** Counselor dashboard math. Pure. */
 
+import { formatCredits, toTenths } from "@/lib/credits";
+
 export interface DemandRow {
   studentId: string;
   courseId: string;
@@ -48,10 +50,15 @@ export interface OffTrackInput {
   warnings: { code: string }[];
 }
 
-/** A student is off track when the plan leaves a requirement open or breaks a yearly minimum. */
+/**
+ * A student is off track when the plan leaves a requirement open, is short on total credits, or breaks a yearly
+ * minimum. The total is listed only when the open subjects do not already add up to it, so one gap reads once.
+ */
 export function offTrackReasons(s: OffTrackInput): string[] {
   const out: string[] = [];
   for (const m of s.missingList) out.push(`${m.label}: ${m.missing} credits short`);
+  const bySubject = s.missingList.reduce((sum, m) => sum + toTenths(m.missing), 0);
+  if (toTenths(s.missing) > bySubject) out.push(`Total credits: ${formatCredits(s.missing)} short`);
   if (s.warnings.some((w) => w.code === "YEAR_UNDER_MIN")) out.push("A year is under the credit minimum");
   return out;
 }

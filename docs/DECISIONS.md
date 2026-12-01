@@ -256,3 +256,44 @@ Settled choices and deviations from the original spec. Add a dated entry when yo
 - **CSV import indexes the header once and caps it** at the catalog's columns plus 8.
 - **The default signup domain is seeded once** (`seed.domains.v1` in `AppSetting`), like the rules. An admin who removes `pascack.org` keeps it removed across restarts.
 - **Local Postgres listens on 127.0.0.1 only**, and its password comes from `POSTGRES_PASSWORD` in `.env`.
+
+## 2026-12-01 (spec audit fixes)
+
+An audit of specs 01 to 14 and every phase plan against the code. These are the calls made while closing the gaps.
+
+- **Counselors read placement reviews, never decide them.** `canView` allows COUNSELOR for any student, because counselors see every student (2026-10-28). `canReview` is unchanged, so the decision form and the action stay with the department's supervisor and admins. Students shows counselors "Open placement reviews" marked read only. A caseload model would narrow this.
+- **An approval covers everything short of "met".** `evaluate` used to show "Approved by review" only over a miss. Students may also ask about a grade that needs confirming or a requirement only a person can check (recommendation, placement exam), so an approved request now reads as approved in those cases too. A course whose requirements are fully met never claims a review.
+- **Timeline dates are edited in place.** Delete and add again dropped `Appeal.windowId` and sent the 7 day and 1 day reminders a second time, since both follow the event id.
+- **Total credits count as a graduation gap.** `offTrackReasons` lists "Total credits" when the open subjects do not already add up to the shortfall, so one gap is not listed twice. Course demand now follows the Class of filter, and the gaps tab says when the scan stopped at 500 boards.
+- **The age gate also holds in the Auth.js `signIn` callback.** A browser with an "under 13" answer is refused there, not only by the button's action. `answerAge` no longer replaces an "under 13" answer.
+- **The last admin cannot be demoted by a grant applied at sign-in.** `applyToExistingUser` checks the admin count (a grant for an admin's linked email reached it unchecked) and writes `user.role_grant_blocked_last_admin`.
+- **`/api/export` refuses `Sec-Fetch-Site: cross-site`.** Another site could otherwise spend a person's five exports an hour and fill the audit log. A typed address (`none`) and the app's own link pass. This is the route's origin check; cron routes rely on `CRON_SECRET`.
+- **CSV import audits each course.** One `course.created` or `course.updated` row with before and after per course the file creates or changes, plus the totals row. A row that changes nothing writes none.
+- **"Class of YYYY" fills an empty graduation year only.** The year picked in onboarding wins. Hand entry never sets it.
+- **Classes has a credits filter** (2.5, 5, more than 5). Values are strings, compared as decimals. Teacher Assistant matches 2.5 and 5.
+- **A new policy version asks an onboarded student to accept and nothing else.** The wizard used to continue into the later steps, where an 8th grader's saved grades could be overwritten with blanks.
+- **An 8th grader's math grade typed on a class page gets an expiry** when the snapshot has none, from the same `snapshotExpiry` rule as onboarding. Current students' 8th grade math is prior coursework and does not expire.
+- **The starter draft is labeled on the Board** as a note ("Starter draft. Based on self-reported info..."), while classes with `source: STARTER` are still planned. The per-class fit wording is not stored; spec 15 suggestions cover per-class reasons.
+- **Learn card hints are used as tooltips** on the class page (levels and credits, requirements) and the Placement reviews page. The graduation card mentions the state assessment, which the planner does not track.
+- **The install prompt is captured in the root layout** (`pwa-install.ts`), because the browser offers it once per page load and Settings is rarely the first page.
+- **Admins can set every notification kind**, since they plan as students too. Notes show on every Board view, including an empty board and Special cases.
+
+Left as they are, on purpose or for the owner:
+
+- **`SYSTEM` notifications have no sender.** The kind and its preference exist. Nothing in the specs says what sends one, so no admin broadcast was invented.
+- **Appeal windows open and close on UTC days**, so a window closes at about 7 or 8 pm Eastern on its last day. Changing it means picking a school time zone.
+- **Keyboard moves on the Board go through the class sheet** ("Move to grade"), not a dnd-kit keyboard sensor.
+- **Onboarding step 6 points to Settings** for notifications and install instead of repeating the controls.
+- **`isPermanentResendError` still returns false** (`TODO(owner)` in `src/lib/notify/resend.ts`). Until the owner decides, a rejected Resend call retries the full schedule.
+- **Sign-in rate limit key** is the first `X-Forwarded-For` value. Whether that can be forged depends on Traefik's settings, which need checking on the real deployment.
+- **Link email has no separate confirm step**: returning from Google as the second account is the confirmation.
+
+## 2026-12-01: Class suggestions and empty finished years
+
+- **Spots for finished years.** A missing class that does not fit in the years ahead sits in a finished year with no class in that row, nearest year first, worded as "Add the class you took". Before, it stacked in 12th grade. A year is judged row by row, so a half-entered history does not stack either.
+- **Suggestions run in the browser** from data the Board already loads (`recommend()` in one `useMemo`). The server only stores answers.
+- **One loud entry point.** The owner asked for suggestions to be obvious, so the Board has a banner with the primary button. The 2026-11-18 declutter rule still holds for everything else: one line per suggestion, reasons behind a hint.
+- **Answers are one JSON column**, `StudentProfile.planPrefs`, parsed with zod on read and write. Bad data falls back to defaults.
+- **The workload numbers are an estimate, not from the Program of Studies.** They only choose which option is marked and when "This year looks heavy" shows. They never hide a class or block anything. Admins edit them next to College guidance.
+- **"Fill this year" keeps no pending draft.** Nothing typed is at stake, and a lost response shows the saved Board on reload.
+- Full list of differences from the design: end of `docs/spec/15-recommendations.md`.

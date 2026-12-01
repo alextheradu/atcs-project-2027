@@ -73,8 +73,12 @@ export function pushPayload(n: { title: string; body: string; url: string | null
 const STAFF_ONLY: Kind[] = ["APPEAL_SUBMITTED", "PLAN_SUBMITTED"];
 const STUDENT_ONLY: Kind[] = ["APPEAL_ASSIGNED", "APPEAL_DECIDED", "PLAN_CHANGES_REQUESTED", "PLAN_APPROVED"];
 
-/** The kinds worth showing in a person's settings, so a student never sees staff options. */
+/**
+ * The kinds worth showing in a person's settings, so a student never sees staff options. Admins also use the
+ * student workspace (DECISIONS 2026-10-29) and receive both sets, so they can set all of them.
+ */
 export function kindsFor(role: string): Kind[] {
+  if (role === "ADMIN") return [...KINDS];
   const student = role === "STUDENT" || role === "INCOMING";
   return KINDS.filter((k) => (student ? !STAFF_ONLY.includes(k) : !STUDENT_ONLY.includes(k)));
 }
