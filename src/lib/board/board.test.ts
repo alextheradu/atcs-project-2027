@@ -21,7 +21,7 @@ const tag = (kind: RequirementKind, credits = 5): CourseTag => ({ kind, credits,
 let n = 0;
 interface Fixture extends BoardEntry, TrackedEntry {}
 const course = (gradeLevel: number, tags: CourseTag[], credits = 5, name = `Course ${++n}`): Fixture => ({
-  id: `e${++n}`, name, gradeLevel, tags, credits, courseCredits: credits, status: "PLANNED",
+  id: `e${++n}`, name, gradeLevel, tags, credits, courseCredits: credits, status: "PLANNED", grade: null,
 });
 const summaryOf = (entries: Fixture[], rules = RULES) => summarize(entries, rules);
 const only = (kind: RequirementKind, required: number): RequirementRuleInput[] => [{ kind, label: kind, requiredCredits: required }];

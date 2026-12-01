@@ -16,6 +16,8 @@ export interface TrackedEntry {
   id: string;
   gradeLevel: number;
   status: EntryStatus;
+  /** The letter grade recorded for this entry (e.g. "F"). Null when not yet graded. */
+  grade: string | null;
   /** Credits actually counted for this entry (can differ from the catalog, e.g. 6 for an honors science). */
   credits: number;
   /** Catalog credits for the course. */
@@ -89,7 +91,9 @@ export function summarize(
   rules: RequirementRuleInput[],
   settings: GraduationSettings = DEFAULT_SETTINGS,
 ): GraduationSummary {
-  const earnedStatus = (e: TrackedEntry) => e.status === "COMPLETED";
+  const earnedStatus = (e: TrackedEntry) => e.status === "COMPLETED" && e.grade !== "F";
+  /** An F on a completed course earns no credit and is not counted as scheduled. */
+  const failedStatus = (e: TrackedEntry) => e.status === "COMPLETED" && e.grade === "F";
 
   const kinds: KindProgress[] = rules.map((rule) => {
     let earned = 0;
@@ -100,7 +104,7 @@ export function summarize(
         if (t.kind !== rule.kind) continue;
         const c = toTenths(tagContribution(e, t));
         if (earnedStatus(e)) earned += c;
-        else scheduled += c;
+        else if (!failedStatus(e)) scheduled += c;
         if (t.provisional) provisional += c;
       }
     }
@@ -126,7 +130,7 @@ export function summarize(
     for (const e of entries) {
       if (e.gradeLevel !== grade) continue;
       if (earnedStatus(e)) earned += toTenths(e.credits);
-      else scheduled += toTenths(e.credits);
+      else if (!failedStatus(e)) scheduled += toTenths(e.credits);
     }
     return { grade, earned: fromTenths(earned), scheduled: fromTenths(scheduled), total: fromTenths(earned + scheduled) };
   });

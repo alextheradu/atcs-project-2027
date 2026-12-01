@@ -30,6 +30,7 @@ export const toTracked = (e: EntryView): TrackedEntry => ({
   id: e.id,
   gradeLevel: e.gradeLevel,
   status: e.status,
+  grade: e.grade,
   credits: e.credits,
   courseCredits: e.courseCredits,
   tags: e.tags,

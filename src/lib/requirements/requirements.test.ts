@@ -26,6 +26,7 @@ const entry = (over: Partial<TrackedEntry> & Pick<TrackedEntry, "tags">): Tracke
   id: `e${++n}`,
   gradeLevel: 9,
   status: "PLANNED",
+  grade: null,
   credits: 5,
   courseCredits: 5,
   ...over,
@@ -62,6 +63,18 @@ describe("summarize", () => {
       RULES,
     );
     expect(get(s, "MATH")).toMatchObject({ earned: 5, scheduled: 10, total: 15, missing: 0, met: true });
+  });
+
+  it("a completed entry with an F grade earns zero credits", () => {
+    const s = summarize(
+      [
+        entry({ status: "COMPLETED", grade: "F", tags: [tag("MATH")] }),
+        entry({ status: "PLANNED", tags: [tag("MATH")] }),
+      ],
+      RULES,
+    );
+    expect(get(s, "MATH")).toMatchObject({ earned: 0, scheduled: 5 });
+    expect(s.years.find((y) => y.grade === 9)).toMatchObject({ earned: 0, scheduled: 5 });
   });
 
   it("American Studies counts toward English and Social Studies", () => {

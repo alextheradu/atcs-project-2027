@@ -11,7 +11,7 @@ const e: EntryView = {
 
 describe("entry view mappers", () => {
   it("maps to the requirement tracker input", () => {
-    expect(toTracked(e)).toEqual({ id: "e1", gradeLevel: 9, status: "COMPLETED", credits: 6, courseCredits: 5, tags: e.tags });
+    expect(toTracked(e)).toEqual({ id: "e1", gradeLevel: 9, status: "COMPLETED", grade: "A_MINUS", credits: 6, courseCredits: 5, tags: e.tags });
   });
   it("maps to the warning input", () => {
     expect(toWarnEntry(e)).toEqual({ id: "e1", name: "Honors Biology", gradeLevel: 9, credits: 6, gradesOffered: [9] });
