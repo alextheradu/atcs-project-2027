@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { AGE_COOKIE, AGE_TTL_MS, signAge, verifyAge } from "@/lib/age-gate";
 import { revalidatePath } from "next/cache";
 import { signIn, signOut, requireUser } from "@/lib/auth";
-import { currentSession } from "@/lib/auth/current-session";
+import { SESSION_COOKIES, currentSession } from "@/lib/auth/current-session";
 import { LINK_INTENT_COOKIE, LINK_INTENT_TTL_MS, signLinkIntent } from "@/lib/auth/link-intent";
+import { OAUTH_RETURN_COOKIE, TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-session";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 
@@ -14,6 +15,15 @@ export type SignInStep = { step: "ask" } | { step: "blocked" };
 
 async function ageAnswer() {
   return verifyAge((await cookies()).get(AGE_COOKIE)?.value, process.env.AUTH_SECRET ?? "");
+}
+
+async function clearStaleSession() {
+  const stale = await currentSession();
+  const jar = await cookies();
+  if (stale) await db.session.deleteMany({ where: { id: stale.id } });
+  for (const name of SESSION_COOKIES) jar.delete(name);
+  jar.delete(TAB_CLAIMED_COOKIE);
+  jar.delete(OAUTH_RETURN_COOKIE);
 }
 
 /**
@@ -24,6 +34,7 @@ export async function beginSignIn(): Promise<SignInStep> {
   const answer = await ageAnswer();
   if (answer === "under13") return { step: "blocked" };
   if (answer !== "over13") return { step: "ask" };
+  await clearStaleSession();
   await signIn("google", { redirectTo: "/dashboard" });
   return { step: "ask" };
 }
@@ -34,6 +45,7 @@ export async function confirmAgeAndSignIn() {
   (await cookies()).set(AGE_COOKIE, signAge("over13", process.env.AUTH_SECRET ?? ""), {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: AGE_TTL_MS / 1000,
   });
+  await clearStaleSession();
   await signIn("google", { redirectTo: "/dashboard" });
 }
 
@@ -44,6 +56,9 @@ export async function confirmAgeAndSignIn() {
  */
 export async function endSession() {
   await signOut({ redirect: false });
+  const jar = await cookies();
+  jar.delete(TAB_CLAIMED_COOKIE);
+  jar.delete(OAUTH_RETURN_COOKIE);
 }
 
 /** Step 1 of linking a second email: remember the intent, then send the user to Google's account chooser. */
@@ -52,8 +67,16 @@ export async function startLinkEmail() {
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET is not set");
 
-  (await cookies()).set(LINK_INTENT_COOKIE, signLinkIntent(user.id, secret), {
+  const jar = await cookies();
+  jar.set(LINK_INTENT_COOKIE, signLinkIntent(user.id, secret), {
     httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: LINK_INTENT_TTL_MS / 1000,
+  });
+  jar.set(OAUTH_RETURN_COOKIE, "1", {
+    httpOnly: false,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",

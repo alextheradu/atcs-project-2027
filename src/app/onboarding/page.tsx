@@ -3,6 +3,8 @@ export const instant = false;
 import { redirect } from "next/navigation";
 import { Wizard } from "@/components/onboarding/wizard";
 import { DraftProvider } from "@/components/draft-state";
+import { SessionGuard } from "@/components/session-guard";
+import { getCurrentSession } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
@@ -14,7 +16,8 @@ const SUMMARY: Record<string, string> = {
 };
 
 export default async function Onboarding() {
-  const user = await requirePageUser();
+  const [user, session] = await Promise.all([requirePageUser(), getCurrentSession()]);
+  if (!session) redirect("/");
   if (!canUseStudentWorkspace(user.role)) redirect("/dashboard");
   if (user.role !== "ADMIN" && !(await needsOnboarding(user))) redirect("/dashboard");
 
@@ -31,7 +34,9 @@ export default async function Onboarding() {
   if (user.role === "ADMIN") startStep = progress?.step === 7 ? 0 : (progress?.step ?? 0);
   return (
     <main className="min-h-dvh px-4 py-14">
-      <DraftProvider userId={user.id}><Wizard
+      <DraftProvider userId={user.id}>
+        <SessionGuard sessionId={session.id} />
+        <Wizard
         startStep={profile ? Math.max(startStep, 0) : 0}
         cohort={profile?.cohort ?? null}
         needsAgeBox

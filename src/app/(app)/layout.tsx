@@ -2,13 +2,16 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { DraftProvider } from "@/components/draft-state";
+import { SessionGuard } from "@/components/session-guard";
+import { getCurrentSession } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { homeFor, menuFor, navFor } from "@/lib/nav";
 import { db } from "@/lib/db";
 import { needsOnboarding } from "@/lib/onboarding/gate";
 
 async function Shell({ children }: { children: React.ReactNode }) {
-  const user = await requirePageUser();
+  const [user, session] = await Promise.all([requirePageUser(), getCurrentSession()]);
+  if (!session) redirect("/");
   if (await needsOnboarding(user)) redirect("/onboarding");
   const nav = navFor(user.role);
   const has = (href: string) => nav.some((n) => n.href === href);
@@ -30,7 +33,10 @@ async function Shell({ children }: { children: React.ReactNode }) {
       home={homeFor(user.role)}
       user={{ name: user.name, email: user.email, role: user.role }}
     >
-      <DraftProvider userId={user.id}>{children}</DraftProvider>
+      <DraftProvider userId={user.id}>
+        <SessionGuard sessionId={session.id} />
+        {children}
+      </DraftProvider>
     </AppShell>
   );
 }

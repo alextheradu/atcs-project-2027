@@ -1,19 +1,38 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClearDrafts } from "@/components/draft-state";
 import { FreshDocument } from "@/components/fresh-document";
 import { ClassExample, PathExample, StatusExample } from "@/components/landing/examples";
 import { MiniBoard } from "@/components/landing/mini-board";
+import { EndStaleSession } from "@/components/session-guard";
 import { SignInCard } from "@/components/sign-in-card";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentSession, getCurrentUser } from "@/lib/auth";
+import { TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-session";
 import { homeFor } from "@/lib/nav";
 
 async function RedirectIfSignedIn() {
   const user = await getCurrentUser();
-  if (user) redirect(homeFor(user.role));
-  // Signed out for certain (the server checked), so unsaved drafts in this tab are the last user's.
-  return <ClearDrafts />;
+  if (!user) return <ClearDrafts />;
+  const session = await getCurrentSession();
+  const claimed = (await cookies()).get(TAB_CLAIMED_COOKIE)?.value;
+  if (!session || claimed !== session.id) redirect(homeFor(user.role));
+  // Returning to "/" with an already-claimed session means the user left and came back.
+  return (
+    <>
+      <ClearDrafts />
+      <EndStaleSession />
+    </>
+  );
+}
+
+async function SignInSlot() {
+  const user = await getCurrentUser();
+  const session = user ? await getCurrentSession() : null;
+  const claimed = (await cookies()).get(TAB_CLAIMED_COOKIE)?.value;
+  const returnedReason = user && session && claimed === session.id ? "left" : null;
+  return <SignInCard returnedReason={returnedReason} />;
 }
 
 const FRAME = "mx-auto w-full max-w-[1180px] px-5 md:px-8";
@@ -165,7 +184,7 @@ export default function Home() {
 
             <div id="sign-in" tabIndex={-1} className="mt-8 max-w-[400px] scroll-mt-6 rounded-[14px]">
               <Suspense fallback={<div className="soft h-[210px]" />}>
-                <SignInCard />
+                <SignInSlot />
               </Suspense>
             </div>
           </div>

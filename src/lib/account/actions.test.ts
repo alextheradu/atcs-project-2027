@@ -2,21 +2,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/guards";
 
 const state = vi.hoisted(() => ({ user: null as unknown, session: null as { id: string; userId: string } | null }));
+const authMocks = vi.hoisted(() => ({ signIn: vi.fn(), signOut: vi.fn() }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
     const { UnauthenticatedError } = await import("@/lib/auth/guards");
     if (!state.user) throw new UnauthenticatedError();
     return state.user;
   },
-  signIn: vi.fn(),
-  signOut: vi.fn(),
+  signIn: authMocks.signIn,
+  signOut: authMocks.signOut,
 }));
-vi.mock("@/lib/auth/current-session", () => ({ currentSession: async () => state.session }));
+vi.mock("@/lib/auth/current-session", () => ({
+  SESSION_COOKIES: ["authjs.session-token", "__Secure-authjs.session-token"],
+  currentSession: async () => state.session,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+const cookieJar = vi.hoisted(() => ({
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
+}));
+vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 const audit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ writeAudit: audit }));
+const ageGate = vi.hoisted(() => ({ verifyAge: vi.fn() }));
+vi.mock("@/lib/age-gate", () => ({
+  AGE_COOKIE: "pascack_age",
+  AGE_TTL_MS: 86_400_000,
+  signAge: vi.fn(() => "signed"),
+  verifyAge: ageGate.verifyAge,
+}));
 const fakeDb = vi.hoisted(() => {
   const db = {
     linkedEmail: { findFirst: vi.fn(), delete: vi.fn() },
@@ -28,7 +44,7 @@ const fakeDb = vi.hoisted(() => {
 });
 vi.mock("@/lib/db", () => ({ db: fakeDb }));
 
-import { removeLinkedEmail } from "./actions";
+import { beginSignIn, endSession, removeLinkedEmail } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,5 +94,22 @@ describe("removeLinkedEmail", () => {
     expect(fakeDb.linkedEmail.delete).toHaveBeenCalled();
     expect(fakeDb.account.deleteMany).not.toHaveBeenCalled();
     expect(fakeDb.session.deleteMany).toHaveBeenCalled();
+  });
+});
+
+describe("session lifecycle actions", () => {
+  it("endSession signs out and clears tab-session cookies", async () => {
+    await endSession();
+    expect(authMocks.signOut).toHaveBeenCalledWith({ redirect: false });
+    expect(cookieJar.delete).toHaveBeenCalledWith("pascack-tab-claimed");
+    expect(cookieJar.delete).toHaveBeenCalledWith("pascack-oauth-return");
+  });
+
+  it("beginSignIn clears any stale session before redirecting to Google", async () => {
+    ageGate.verifyAge.mockReturnValue("over13");
+    await beginSignIn();
+    expect(fakeDb.session.deleteMany).toHaveBeenCalledWith({ where: { id: "s1" } });
+    expect(cookieJar.delete).toHaveBeenCalledWith("pascack-tab-claimed");
+    expect(authMocks.signIn).toHaveBeenCalledWith("google", { redirectTo: "/dashboard" });
   });
 });

@@ -1,12 +1,19 @@
 import { cache } from "react";
 import { connection } from "next/server";
 import { auth } from "./config";
+import { currentSession } from "./current-session";
 import { assertRole, type SessionUser } from "./guards";
 import type { Role } from "./policy";
 
 export { handlers, signIn, signOut } from "./config";
 export * from "./guards";
 export * from "./policy";
+
+/** Request-scoped live session record behind the current cookie, if any. */
+export const getCurrentSession = cache(async () => {
+  await connection();
+  return currentSession();
+});
 
 /** The signed-in user or null. Reads cookies, so call it behind a Suspense boundary. */
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {

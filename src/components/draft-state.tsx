@@ -1,13 +1,17 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { clearTabStorage } from "@/lib/auth/tab-session";
 import { clearDrafts, createDraftStore, draftKey, type DraftSnapshot } from "@/lib/drafts/store";
 
 const DraftUser = createContext<string | null>(null);
 
-/** On a signed-out page: nobody is signed in, so no draft in this tab belongs to its next user. */
+/** On a signed-out page: nobody is signed in, so no draft or tab session in this tab belongs to its next user. */
 export function ClearDrafts() {
-  useEffect(() => clearDrafts(() => window.sessionStorage), []);
+  useEffect(() => {
+    clearDrafts(() => window.sessionStorage);
+    clearTabStorage(() => window.sessionStorage);
+  }, []);
   return null;
 }
 

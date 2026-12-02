@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { beginSignIn, confirmAgeAndSignIn, type SignInStep } from "@/lib/account/actions";
+import { TAB_OAUTH_PENDING_KEY, parseSessionReason, type SessionEndReason } from "@/lib/auth/tab-session";
 import { answerAge } from "@/lib/onboarding/actions";
 
 const ERRORS: Record<string, string> = {
@@ -17,13 +18,26 @@ const ERRORS: Record<string, string> = {
   AccessDenied: "Sign-in was denied.",
 };
 
-export function SignInCard() {
+const REASON_MESSAGES: Record<SessionEndReason, string> = {
+  timeout: "Signed out after being away. Sign in again to continue.",
+  left: "You left the page, so your session ended. Sign in again to continue.",
+};
+
+function markOAuthPending() {
+  try {
+    window.sessionStorage.setItem(TAB_OAUTH_PENDING_KEY, "1");
+  } catch {}
+}
+
+export function SignInCard({ returnedReason = null }: { returnedReason?: SessionEndReason | null }) {
   // The server decides: a browser that already said "13 or older" goes to Google, any other gets the question.
   const [state, begin, starting] = useActionState<SignInStep | null>(beginSignIn, null);
   // Under 13 stores no age, only a short lived signed block. "13 or older" is a short lived signed flag.
   const [saidUnder, setSaidUnder] = useState(false);
   const ask = useRef<HTMLDialogElement>(null);
-  const error = useSearchParams().get("error");
+  const params = useSearchParams();
+  const error = params.get("error");
+  const reason = parseSessionReason(params.get("reason")) ?? returnedReason;
   const under = saidUnder || state?.step === "blocked";
 
   // A new answer from the server each time, so the question opens again after it was closed.
@@ -48,7 +62,13 @@ export function SignInCard() {
               {ERRORS[error] ?? "Could not sign you in."}
             </p>
           )}
-          <form action={begin} className="mt-5">
+          {!error && reason && (
+            <div role="status" className="mt-4 flex items-start gap-2.5 rounded-[10px] bg-fill-2 px-3.5 py-2.5 text-[13px] leading-snug text-fg">
+              <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow" />
+              <span>{REASON_MESSAGES[reason]}</span>
+            </div>
+          )}
+          <form action={begin} onSubmit={markOAuthPending} className="mt-5">
             <Button variant="primary" size="lg" className="w-full" type="submit" disabled={starting}>
               Continue with Google
             </Button>
@@ -67,7 +87,7 @@ export function SignInCard() {
           This tool is for students 13 and older. We remember only your answer, never your age or birthday.
         </p>
         <div className="mt-6 flex flex-col gap-2.5">
-          <form action={confirmAgeAndSignIn}>
+          <form action={confirmAgeAndSignIn} onSubmit={markOAuthPending}>
             <Button variant="primary" size="lg" className="w-full" type="submit">Yes, I am 13 or older</Button>
           </form>
           <Button

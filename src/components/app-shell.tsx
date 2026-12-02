@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { endSession } from "@/lib/account/actions";
+import { SIGNING_OUT_EVENT, clearTabStorage } from "@/lib/auth/tab-session";
 import { clearDrafts } from "@/lib/drafts/store";
-import { removePushSubscription } from "@/lib/notify/actions";
+import { dropPush } from "@/lib/notify/drop-push";
 import { cn } from "@/lib/utils";
 
 interface ShellProps {
@@ -39,25 +40,13 @@ function Count({ n }: { n?: number }) {
   );
 }
 
-/**
- * Turns push off for this browser before the session ends, so a shared computer stops showing this user's
- * notifications to whoever sits down next. Best effort: the server also drops a subscription when its session
- * ends, so a failure here must not block signing out. Only looks at a worker that is already registered.
- */
-async function dropPush() {
-  try {
-    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
-    if (!sub) return;
-    await removePushSubscription(sub.endpoint);
-    await sub.unsubscribe();
-  } catch {}
-}
-
 async function signOutHere() {
   await dropPush();
   await endSession();
-  // Unsaved drafts live in this tab's sessionStorage, which a fresh document does not empty.
+  // Unsaved drafts and tab markers live in this tab's sessionStorage, which a fresh document does not empty.
+  window.dispatchEvent(new Event(SIGNING_OUT_EVENT));
   clearDrafts(() => window.sessionStorage);
+  clearTabStorage(() => window.sessionStorage);
   window.location.replace("/");
 }
 
