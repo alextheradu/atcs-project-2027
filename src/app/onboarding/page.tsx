@@ -21,13 +21,34 @@ export default async function Onboarding() {
   if (!canUseStudentWorkspace(user.role)) redirect("/dashboard");
   if (user.role !== "ADMIN" && !(await needsOnboarding(user))) redirect("/dashboard");
 
-  const [progress, profile, policies, interests, row] = await Promise.all([
+  const [progress, profile, policies, interests, row, acceptances] = await Promise.all([
     db.onboardingProgress.findUnique({ where: { userId: user.id } }),
-    db.studentProfile.findUnique({ where: { userId: user.id }, select: { cohort: true } }),
+    db.studentProfile.findUnique({
+      where: { userId: user.id },
+      select: {
+        cohort: true,
+        currentGrade: true,
+        intendedMajor: true,
+        eighthMath: true,
+        eighthMathGrade: true,
+        scienceGrade: true,
+        englishGrade: true,
+        historyGrade: true,
+        languageStudied: true,
+        languageLevel: true,
+        honestyConfirmedAt: true,
+        interests: { select: { slug: true } },
+      },
+    }),
     latestPolicies(),
     db.interestTag.findMany({ orderBy: { label: "asc" }, select: { slug: true, label: true } }),
-    db.user.findUnique({ where: { id: user.id }, select: { onboardedAt: true } }),
+    db.user.findUnique({ where: { id: user.id }, select: { onboardedAt: true, ageConfirmed13At: true } }),
+    db.policyAcceptance.findMany({ where: { userId: user.id }, select: { documentId: true } }),
   ]);
+
+  const acceptedIds = new Set(acceptances.map((a) => a.documentId));
+  const policiesAccepted = policies.length > 0 && policies.every((p) => acceptedIds.has(p.id));
+  const reprompt = !!row?.onboardedAt && !!profile && user.role !== "ADMIN";
 
   // A new policy version re-prompts onboarded users at the policy step only.
   let startStep = row?.onboardedAt ? 1 : (progress?.step ?? 0);
@@ -38,8 +59,23 @@ export default async function Onboarding() {
         <SessionGuard sessionId={session.id} />
         <Wizard
         startStep={profile ? Math.max(startStep, 0) : 0}
-        reprompt={!!row?.onboardedAt && !!profile && user.role !== "ADMIN"}
+        reprompt={reprompt}
         cohort={profile?.cohort ?? null}
+        initial={{
+          grade: profile?.currentGrade ?? null,
+          ageConfirmed: !!row?.ageConfirmed13At && !!profile,
+          policiesAccepted: !reprompt && policiesAccepted,
+          eighthMath: profile?.eighthMath ?? "",
+          eighthMathGrade: profile?.eighthMathGrade ?? "",
+          scienceGrade: profile?.scienceGrade ?? "",
+          englishGrade: profile?.englishGrade ?? "",
+          historyGrade: profile?.historyGrade ?? "",
+          languageStudied: profile?.languageStudied ?? "none",
+          languageLevel: profile?.languageLevel ?? 1,
+          interests: profile?.interests.map((i) => i.slug) ?? [],
+          honestyConfirmed: !!profile?.honestyConfirmedAt,
+          intendedMajor: profile?.intendedMajor ?? "",
+        }}
         needsAgeBox
         interests={interests}
         policies={policies.map((p) => ({ id: p.id, kind: p.kind, title: p.title, summary: SUMMARY[p.kind] ?? "", href: p.kind === "PRIVACY" ? "/privacy" : "/terms" }))}

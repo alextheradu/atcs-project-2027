@@ -10,11 +10,28 @@ import { acceptPolicies, chooseGrade, finishOnboarding, saveCurrentBackground, s
 import { HONESTY_TEXT } from "@/lib/onboarding/schemas";
 import { cn } from "@/lib/utils";
 
+interface InitialAnswers {
+  grade?: number | null;
+  ageConfirmed?: boolean;
+  policiesAccepted?: boolean;
+  eighthMath?: string;
+  eighthMathGrade?: string;
+  scienceGrade?: string;
+  englishGrade?: string;
+  historyGrade?: string;
+  languageStudied?: string;
+  languageLevel?: number;
+  interests?: string[];
+  honestyConfirmed?: boolean;
+  intendedMajor?: string;
+}
+
 interface Props {
   startStep: number;
   /** An onboarded student asked to accept a new policy version: accept, then straight back to the app. */
   reprompt?: boolean;
   cohort: "CURRENT" | "INCOMING_8" | null;
+  initial?: InitialAnswers;
   policies: { id: string; kind: string; title: string; summary: string; href: string }[];
   interests: { slug: string; label: string }[];
   needsAgeBox: boolean;
@@ -40,22 +57,42 @@ function GradeSelect({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-export function Wizard({ startStep, reprompt = false, cohort: startCohort, policies, interests, needsAgeBox }: Props) {
+export function Wizard({ startStep, reprompt = false, cohort: startCohort, initial, policies, interests, needsAgeBox }: Props) {
   const router = useRouter();
   const [step, setStepState] = useState(Math.min(startStep, 6));
   const [cohort, setCohort] = useState(startCohort);
+  const [selectedGrade, setSelectedGrade] = useState<number | null>(initial?.grade ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const [ageOk, setAgeOk] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  const [ageOk, setAgeOk] = useState(initial?.ageConfirmed ?? false);
+  const [agreed, setAgreed] = useState(initial?.policiesAccepted ?? false);
   const [card, setCard] = useState(0);
-  const [form, setForm, backgroundDraft] = useDraftState("onboarding:background", { eighthMath: "", eighthMathGrade: "", scienceGrade: "", englishGrade: "", historyGrade: "", languageStudied: "none", languageLevel: 1, start: "blank" as "blank" | "import" });
-  const [picked, setPicked, interestDraft] = useDraftState<string[]>("onboarding:interests", []);
-  const [honest, setHonest] = useState(false);
-  const [major, setMajor, majorDraft] = useDraftState("onboarding:major", "");
+  const [form, setForm, backgroundDraft] = useDraftState("onboarding:background", {
+    eighthMath: initial?.eighthMath ?? "",
+    eighthMathGrade: initial?.eighthMathGrade ?? "",
+    scienceGrade: initial?.scienceGrade ?? "",
+    englishGrade: initial?.englishGrade ?? "",
+    historyGrade: initial?.historyGrade ?? "",
+    languageStudied: initial?.languageStudied ?? "none",
+    languageLevel: initial?.languageLevel ?? 1,
+    start: "blank" as "blank" | "import",
+  });
+  const [picked, setPicked, interestDraft] = useDraftState<string[]>("onboarding:interests", initial?.interests ?? []);
+  const [honest, setHonest] = useState(initial?.honestyConfirmed ?? false);
+  const [major, setMajor, majorDraft] = useDraftState("onboarding:major", initial?.intendedMajor ?? "");
 
   const go = (n: number) => { setError(null); setStepState(n); };
+  function back(prev: number) {
+    setError(null);
+    start(async () => {
+      try {
+        const r = await setStep(prev);
+        if (!r.ok) setError(r.error ?? "That did not work.");
+        else go(prev);
+      } catch { setError(SAVE_INTERRUPTED); }
+    });
+  }
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, next: number) {
     setError(null);
     start(async () => {
@@ -89,7 +126,7 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
             <p className="text-[14px] text-muted">This sets up your board. Pick the grade you are in right now.</p>
             <div className="grid grid-cols-5 gap-2">
               {[8, 9, 10, 11, 12].map((g) => (
-                <Button key={g} variant="default" disabled={pending} onClick={() => run(async () => { const r = await chooseGrade({ grade: g }, ageOk); if (r.ok) setCohort(g === 8 ? "INCOMING_8" : "CURRENT"); return r; }, 1)}>
+                <Button key={g} variant={selectedGrade === g ? "primary" : "default"} disabled={pending} onClick={() => run(async () => { const r = await chooseGrade({ grade: g }, ageOk); if (r.ok) { setCohort(g === 8 ? "INCOMING_8" : "CURRENT"); setSelectedGrade(g); } return r; }, 1)}>
                   {g}th
                 </Button>
               ))}
@@ -117,7 +154,10 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
               <input type="checkbox" className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               I have read the privacy policy and terms and I agree.
             </label>
-            <Button variant="primary" disabled={!agreed || pending} onClick={() => (reprompt ? start(async () => { setError(null); try { const r = await acceptPolicies(); if (r.ok) router.push("/board"); else setError(r.error ?? "That did not work."); } catch { setError(SAVE_INTERRUPTED); } }) : run(acceptPolicies, 2))}>Continue</Button>
+            <div className="flex gap-2">
+              {!reprompt && <Button disabled={pending} onClick={() => back(0)}>Back</Button>}
+              <Button variant="primary" disabled={!agreed || pending} onClick={() => (reprompt ? start(async () => { setError(null); try { const r = await acceptPolicies(); if (r.ok) router.push("/board"); else setError(r.error ?? "That did not work."); } catch { setError(SAVE_INTERRUPTED); } }) : run(acceptPolicies, 2))}>Continue</Button>
+            </div>
           </>
         )}
 
@@ -130,9 +170,9 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
             <div className="flex items-center justify-between">
               <span className="num text-muted">{card + 1} / {LEARN_CARDS.length}</span>
               <span className="flex gap-2">
-                <Button variant="ghost" onClick={() => run(() => setStep(3), 3)}>Skip</Button>
-                {card > 0 && <Button onClick={() => setCard(card - 1)}>Back</Button>}
-                <Button variant="primary" onClick={() => (card < LEARN_CARDS.length - 1 ? setCard(card + 1) : run(() => setStep(3), 3))}>
+                <Button variant="ghost" disabled={pending} onClick={() => run(() => setStep(3), 3)}>Skip</Button>
+                <Button disabled={pending} onClick={() => (card > 0 ? setCard(card - 1) : back(1))}>Back</Button>
+                <Button variant="primary" disabled={pending} onClick={() => (card < LEARN_CARDS.length - 1 ? setCard(card + 1) : run(() => setStep(3), 3))}>
                   {card < LEARN_CARDS.length - 1 ? "Next" : "Done"}
                 </Button>
               </span>
@@ -169,7 +209,10 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
               <label className="flex items-center gap-2"><input type="radio" name="start" checked={form.start === "blank"} onChange={() => set("start", "blank")} /> No, start with an empty board</label>
               <label className="flex items-center gap-2"><input type="radio" name="start" checked={form.start === "import"} onChange={() => set("start", "import")} /> Yes, import my transcript at the end</label>
             </fieldset>
-            <Button variant="primary" disabled={!form.eighthMath || pending} onClick={() => run(() => saveCurrentBackground({ eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, start: form.start }), 4)}>Continue</Button>
+            <div className="flex gap-2">
+              <Button disabled={pending} onClick={() => back(2)}>Back</Button>
+              <Button variant="primary" disabled={!form.eighthMath || pending} onClick={() => run(() => saveCurrentBackground({ eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, start: form.start }), 4)}>Continue</Button>
+            </div>
           </>
         )}
 
@@ -220,7 +263,10 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
             </div>
             <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported.<Hint label="About this information">The grades you enter here are deleted at the end of your first appeal cycle. Your math class, language and interests stay until you change them or delete your account. See the privacy policy.</Hint></p>
             <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={honest} onChange={(e) => setHonest(e.target.checked)} /> I&apos;m answering honestly</label>
-            <Button variant="primary" disabled={!form.eighthMath || !honest || pending} onClick={() => run(() => saveIncomingBackground({ interests: picked, eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), scienceGrade: answered(form.scienceGrade), englishGrade: answered(form.englishGrade), historyGrade: answered(form.historyGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, honest }), 4)}>Continue</Button>
+            <div className="flex gap-2">
+              <Button disabled={pending} onClick={() => back(2)}>Back</Button>
+              <Button variant="primary" disabled={!form.eighthMath || !honest || pending} onClick={() => run(() => saveIncomingBackground({ interests: picked, eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), scienceGrade: answered(form.scienceGrade), englishGrade: answered(form.englishGrade), historyGrade: answered(form.historyGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, honest }), 4)}>Continue</Button>
+            </div>
           </>
         )}
 
@@ -230,6 +276,7 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
             <p className="text-[14px] text-muted">Optional. It helps with college requirement tips later.</p>
             <input className="input" aria-label="Intended major or career" maxLength={120} placeholder="For example: nursing, engineering, undecided" value={major} onChange={(e) => setMajor(e.target.value)} />
             <div className="flex gap-2">
+              <Button disabled={pending} onClick={() => back(3)}>Back</Button>
               <Button variant="primary" disabled={pending} onClick={() => run(() => saveMajor({ intendedMajor: major }), 5)}>Continue</Button>
               <Button variant="ghost" disabled={pending} onClick={() => run(() => setStep(5), 5)}>Skip</Button>
             </div>
@@ -243,7 +290,10 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
               Turn on reminders any time in Settings, under your name.
               <Hint label="About reminders and the app">Email and push remind you about deadlines and placement review decisions. You can also install this as an app. On iPhone, push only works after you tap Share, then Add to Home Screen, on iOS 16.4 or later.</Hint>
             </p>
-            <Button variant="primary" disabled={pending} onClick={() => run(() => setStep(6), 6)}>Continue</Button>
+            <div className="flex gap-2">
+              <Button disabled={pending} onClick={() => back(4)}>Back</Button>
+              <Button variant="primary" disabled={pending} onClick={() => run(() => setStep(6), 6)}>Continue</Button>
+            </div>
           </>
         )}
 
@@ -259,11 +309,15 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, polic
             </p>
             {cohort === "CURRENT" && form.start === "import" ? (
               <div className="flex flex-wrap gap-2">
+                <Button disabled={pending} onClick={() => back(5)}>Back</Button>
                 <Button variant="primary" disabled={pending} onClick={() => start(async () => { const r = await finishOnboarding(); if (r.ok) router.push("/import"); else setError(r.error); })}>Import my transcript</Button>
                 <Button variant="ghost" disabled={pending} onClick={() => start(async () => { const r = await finishOnboarding(); if (r.ok) router.push("/board?tour=1"); else setError(r.error); })}>Skip, open my board</Button>
               </div>
             ) : (
-              <Button variant="primary" disabled={pending} onClick={() => start(async () => { const r = await finishOnboarding(); if (r.ok) router.push("/board?tour=1"); else setError(r.error); })}>Open my board</Button>
+              <div className="flex gap-2">
+                <Button disabled={pending} onClick={() => back(5)}>Back</Button>
+                <Button variant="primary" disabled={pending} onClick={() => start(async () => { const r = await finishOnboarding(); if (r.ok) router.push("/board?tour=1"); else setError(r.error); })}>Open my board</Button>
+              </div>
             )}
           </>
         )}
