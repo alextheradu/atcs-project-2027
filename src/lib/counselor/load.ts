@@ -23,7 +23,7 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
       select: {
         id: true, name: true, status: true,
         owner: { select: { name: true, email: true, profile: { select: { gradYear: true } } } },
-        entries: { select: { id: true, gradeLevel: true, status: true, credits: true, course: { select: { name: true, credits: true, gradesOffered: true, requirements: { select: { kind: true, credits: true, provisional: true } } } } } },
+        entries: { select: { id: true, gradeLevel: true, status: true, grade: true, credits: true, course: { select: { name: true, credits: true, gradesOffered: true, requirements: { select: { kind: true, credits: true, provisional: true } } } } } },
       },
     }),
     db.planEntry.findMany({
@@ -39,7 +39,7 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
   const offTrack = scannedPlans
     .map((p) => {
       const tracked = p.entries.map((e) => ({
-        id: e.id, gradeLevel: e.gradeLevel, status: e.status, credits: Number(e.credits), courseCredits: Number(e.course.credits),
+        id: e.id, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade, credits: Number(e.credits), courseCredits: Number(e.course.credits),
         tags: e.course.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional })),
       }));
       const summary = summarize(tracked, config.rules, config.settings);

@@ -1,6 +1,7 @@
+import { type Page } from "@playwright/test";
 import { expect, hydrated, test } from "./fixtures";
 
-async function signIn(page: Parameters<Parameters<typeof test>[1]>[0]["page"], suffix: string) {
+async function signIn(page: Page, suffix: string) {
   const email = `session-${suffix}-${Date.now()}-${test.info().workerIndex}@example.test`;
   const response = await page.request.get(`/api/dev-login?email=${email}&role=STUDENT`);
   test.skip(response.status() === 404, "Requires DEV_AUTH=true outside production.");
