@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { isDevAuthEnabled } from "@/lib/auth/dev-login";
 import { normalizeEmail, type Department, type Role } from "@/lib/auth/policy";
-import { SESSION_MAX_AGE_SECONDS, TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-session";
+import { TAB_CLAIMED_COOKIE, sessionExpiryFor } from "@/lib/auth/tab-session";
 
 const ROLES: Role[] = ["STUDENT", "INCOMING", "COUNSELOR", "SUPERVISOR", "ADMIN"];
 
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   }
   const sessionToken = randomBytes(32).toString("hex");
   await db.session.create({
-    data: { sessionToken, userId: user.id, expires: new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000) },
+    data: { sessionToken, userId: user.id, expires: sessionExpiryFor(user.sessionTimeoutMinutes) },
   });
 
   const res = NextResponse.redirect(new URL("/dashboard", req.url));

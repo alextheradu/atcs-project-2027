@@ -8,16 +8,16 @@ import { ClassExample, PathExample, StatusExample } from "@/components/landing/e
 import { MiniBoard } from "@/components/landing/mini-board";
 import { EndStaleSession } from "@/components/session-guard";
 import { SignInCard } from "@/components/sign-in-card";
-import { getCurrentSession, getCurrentUser } from "@/lib/auth";
+import { getCurrentSession, getCurrentUser, getUserSecurityPrefs } from "@/lib/auth";
 import { TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-session";
 import { homeFor } from "@/lib/nav";
 
 async function RedirectIfSignedIn() {
   const user = await getCurrentUser();
   if (!user) return <ClearDrafts />;
-  const session = await getCurrentSession();
+  const [session, security] = await Promise.all([getCurrentSession(), getUserSecurityPrefs(user.id)]);
   const claimed = (await cookies()).get(TAB_CLAIMED_COOKIE)?.value;
-  if (!session || claimed !== session.id) redirect(homeFor(user.role));
+  if (!session || !security.signOutOnLeave || claimed !== session.id) redirect(homeFor(user.role));
   // Returning to "/" with an already-claimed session means the user left and came back.
   return (
     <>
@@ -29,9 +29,9 @@ async function RedirectIfSignedIn() {
 
 async function SignInSlot() {
   const user = await getCurrentUser();
-  const session = user ? await getCurrentSession() : null;
+  const [session, security] = user ? await Promise.all([getCurrentSession(), getUserSecurityPrefs(user.id)]) : [null, null];
   const claimed = (await cookies()).get(TAB_CLAIMED_COOKIE)?.value;
-  const returnedReason = user && session && claimed === session.id ? "left" : null;
+  const returnedReason = user && session && security?.signOutOnLeave && claimed === session.id ? "left" : null;
   return <SignInCard returnedReason={returnedReason} />;
 }
 

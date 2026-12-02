@@ -35,16 +35,17 @@ vi.mock("@/lib/age-gate", () => ({
 }));
 const fakeDb = vi.hoisted(() => {
   const db = {
+    user: { update: vi.fn() },
     linkedEmail: { findFirst: vi.fn(), delete: vi.fn() },
     account: { deleteMany: vi.fn() },
-    session: { deleteMany: vi.fn() },
+    session: { deleteMany: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
   };
   return db;
 });
 vi.mock("@/lib/db", () => ({ db: fakeDb }));
 
-import { beginSignIn, endSession, removeLinkedEmail } from "./actions";
+import { beginSignIn, endSession, removeLinkedEmail, saveSecuritySettings } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -111,5 +112,20 @@ describe("session lifecycle actions", () => {
     expect(fakeDb.session.deleteMany).toHaveBeenCalledWith({ where: { id: "s1" } });
     expect(cookieJar.delete).toHaveBeenCalledWith("pascack-tab-claimed");
     expect(authMocks.signIn).toHaveBeenCalledWith("google", { redirectTo: "/dashboard" });
+  });
+
+  it("saveSecuritySettings validates options, updates user, and updates current session expiry", async () => {
+    expect(await saveSecuritySettings({ signOutOnLeave: true, sessionTimeoutMinutes: 99 })).toMatchObject({ ok: false });
+    expect(fakeDb.user.update).not.toHaveBeenCalled();
+
+    expect(await saveSecuritySettings({ signOutOnLeave: true, sessionTimeoutMinutes: 30 })).toEqual({ ok: true });
+    expect(fakeDb.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { signOutOnLeave: true, sessionTimeoutMinutes: 30 },
+    });
+    expect(fakeDb.session.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "s1", userId: "u1" },
+      data: { expires: expect.any(Date) },
+    }));
   });
 });

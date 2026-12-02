@@ -23,7 +23,7 @@ const host = (endpoint: string) => {
  */
 const SECTIONS: Record<ExportKey, Builder> = {
   account: (userId) =>
-    db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, image: true, role: true, departments: true, ageConfirmed13At: true, onboardedAt: true, createdAt: true, updatedAt: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, image: true, role: true, departments: true, ageConfirmed13At: true, onboardedAt: true, signOutOnLeave: true, sessionTimeoutMinutes: true, createdAt: true, updatedAt: true } }),
 
   signIns: async (userId) => {
     const [accounts, sessions] = await Promise.all([

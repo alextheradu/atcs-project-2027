@@ -1,9 +1,11 @@
 import { cache } from "react";
 import { connection } from "next/server";
+import { db } from "@/lib/db";
 import { auth } from "./config";
 import { currentSession } from "./current-session";
 import { assertRole, type SessionUser } from "./guards";
 import type { Role } from "./policy";
+import { DEFAULT_SESSION_TIMEOUT_MINUTES } from "./tab-session";
 
 export { handlers, signIn, signOut } from "./config";
 export * from "./guards";
@@ -13,6 +15,18 @@ export * from "./policy";
 export const getCurrentSession = cache(async () => {
   await connection();
   return currentSession();
+});
+
+/** Request-scoped security preferences for the signed-in user. */
+export const getUserSecurityPrefs = cache(async (userId: string) => {
+  const row = await db.user.findUnique({
+    where: { id: userId },
+    select: { signOutOnLeave: true, sessionTimeoutMinutes: true },
+  });
+  return {
+    signOutOnLeave: row?.signOutOnLeave ?? false,
+    sessionTimeoutMinutes: row?.sessionTimeoutMinutes ?? DEFAULT_SESSION_TIMEOUT_MINUTES,
+  };
 });
 
 /** The signed-in user or null. Reads cookies, so call it behind a Suspense boundary. */
