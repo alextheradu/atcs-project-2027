@@ -11,7 +11,11 @@ export type Grade = 9 | 10 | 11 | 12;
 export const GRADES: Grade[] = [9, 10, 11, 12];
 
 export interface BoardEntry { id: string; name: string; gradeLevel: number; tags: CourseTag[]; department?: string }
-export interface Spot { row: RowKey; kind: RequirementKind; gradeLevel: Grade; credits: number; label: string }
+export interface Spot {
+  row: RowKey; kind: RequirementKind; gradeLevel: Grade; credits: number; label: string;
+  /** The spot sits in a year the student already finished, so it asks what they took, not what to pick. */
+  past?: boolean;
+}
 export interface BoardCell { entryIds: string[]; spots: Spot[] }
 export interface BoardRow { key: RowKey; label: string; status: string; cells: Record<Grade, BoardCell> }
 
@@ -46,7 +50,8 @@ export const KIND_NOUN: Record<RequirementKind, string> = {
   SOCIAL_STUDIES: "social studies", WORLD_LANG: "language", PE_HEALTH: "PE and health", ARTS: "arts",
   LIFE_CAREERS: "life and careers", FIN_LIT: "financial literacy",
 };
-const spotLabel = (kind: RequirementKind) => `Pick ${/^[aeiou]/i.test(KIND_NOUN[kind]) ? "an" : "a"} ${KIND_NOUN[kind]} class`;
+const spotLabel = (kind: RequirementKind, past = false) =>
+  past ? `Add the ${KIND_NOUN[kind]} class you took` : `Pick ${/^[aeiou]/i.test(KIND_NOUN[kind]) ? "an" : "a"} ${KIND_NOUN[kind]} class`;
 
 /** One typical class: a half-year for Financial Literacy, a full year for everything else. In tenths. */
 const spotSize = (kind: RequirementKind) => (kind === "FIN_LIT" ? 25 : 50);
@@ -66,24 +71,43 @@ export function rowFor(tags: CourseTag[], department?: string): RowKey {
 
 const toGrade = (g: number): Grade => Math.min(12, Math.max(9, g)) as Grade;
 
+/** Years before the current grade with nothing on the Board at all: the student has not entered them yet. */
+export function emptyPastGrades(entries: { gradeLevel: number }[], currentGrade: number | null): Grade[] {
+  const start = toGrade(currentGrade ?? 9);
+  const used = new Set(entries.map((e) => toGrade(e.gradeLevel)));
+  return GRADES.filter((g) => g < start && !used.has(g));
+}
+
+/**
+ * Where each missing class goes. Years still ahead come first. What does not fit there goes to finished years
+ * with no class in that subject's row (the student took something then and has not added it), nearest year
+ * first. Anything left stacks in 12th grade.
+ */
 export function spotsFor(summary: GraduationSummary, entries: BoardEntry[], currentGrade: number | null): Spot[] {
   const start = toGrade(currentGrade ?? 9);
   const missing = new Map(summary.kinds.map((k) => [k.kind, toTenths(k.missing)]));
   const spots: Spot[] = [];
   for (const row of ROWS) {
     const filled = new Set(entries.filter((e) => rowFor(e.tags, e.department) === row.key).map((e) => e.gradeLevel));
-    const open = GRADES.filter((g) => g >= start && !filled.has(g));
-    let i = 0;
+    const ahead = GRADES.filter((g) => g >= start && !filled.has(g));
+    const emptyPast = GRADES.filter((g) => g < start && !filled.has(g));
+    const sizes: { kind: RequirementKind; credits: number }[] = [];
     for (const kind of row.kinds) {
       let left = missing.get(kind) ?? 0;
       const size = spotSize(kind);
       while (left > 0) {
         const credits = Math.min(size, left);
-        spots.push({ row: row.key, kind, gradeLevel: open[i] ?? 12, credits: fromTenths(credits), label: spotLabel(kind) });
+        sizes.push({ kind, credits });
         left -= credits;
-        i++;
       }
     }
+    const extra = Math.max(0, sizes.length - ahead.length);
+    const open = [...(extra > 0 ? emptyPast.slice(-extra) : []), ...ahead];
+    sizes.forEach(({ kind, credits }, i) => {
+      const gradeLevel = open[i] ?? 12;
+      const past = gradeLevel < start;
+      spots.push({ row: row.key, kind, gradeLevel, credits: fromTenths(credits), label: spotLabel(kind, past), ...(past ? { past } : {}) });
+    });
   }
   return spots;
 }

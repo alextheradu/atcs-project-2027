@@ -45,7 +45,7 @@ Edit any of these in `/admin/rules`. Each is a reading call, not something the P
 
 ## Added in Phase 7
 
-- What "their students" means for counselors (a counselor to student link or grade ranges). Counselors get no appeal access until this is decided in Phase 8.
+- What "their students" means for counselors (a counselor to student link or grade ranges). Settled 2026-12-01: counselors see every student (the Phase 8 default), so they read every placement review and decide none. Revisit with caseloads.
 - The real appeal window dates for the next cycle (add them in `/admin/timeline`).
 - Whether a supervisor may approve a course the engine marks locked. Today a locked course cannot be requested.
 

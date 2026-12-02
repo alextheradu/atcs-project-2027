@@ -5,7 +5,10 @@ import { buildExport } from "@/lib/export";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
 
 /** Download my data. Always the signed-in person's own, never a parameter. */
-export async function GET() {
+export async function GET(req: Request) {
+  // A link on another site must not start a download: each one writes an audit row and uses up one of the
+  // person's five exports an hour. Browsers label such requests; a typed address or our own link is not one.
+  if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "Open this from the planner." }, { status: 403 });
   let user;
   try {
     user = await requireUser();

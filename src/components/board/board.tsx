@@ -1,21 +1,27 @@
 "use client";
 
 import { DndContext, DragOverlay, pointerWithin, rectIntersection, useDroppable, type CollisionDetection } from "@dnd-kit/core";
-import { useMemo, useState } from "react";
-import { DraftNotice } from "@/components/draft-state";
+import Link from "next/link";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { DraftNotice, SAVE_INTERRUPTED } from "@/components/draft-state";
 import { AddCoursePanel, type PanelCourse } from "@/components/planner/add-course-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { GRADES, KIND_NOUN, ROWS, buildBoard, statusSentence, type BoardRow, type Grade, type RowKey, type Spot } from "@/lib/board";
+import { GRADES, KIND_NOUN, ROWS, buildBoard, emptyPastGrades, statusSentence, type BoardRow, type Grade, type RowKey, type Spot } from "@/lib/board";
+import { TEACHER_ASSISTANT_SLUG, type TeacherAssistantCredits } from "@/lib/catalog/teacher-assistant";
 import { formatCredits, fromTenths, toTenths } from "@/lib/credits";
 import { TONE_MEANING, type EvalResult, type StudentPrior } from "@/lib/eligibility";
 import type { GuidanceConfig } from "@/lib/guidance";
 import { describeWarning, type PlanWarning } from "@/lib/plan-warnings";
 import { PLAN_STATUS_LABEL, type EntryView } from "@/lib/plans/view";
+import { DEFAULT_PREFS, TIMES, TIME_LABEL, picksFor, recommend, timeFor, type Core, type PlanPrefs, type Push, type Recommendation, type Suggestion, type Workload } from "@/lib/recommend";
+import { saveAnswers as saveAnswersAction, savePlanPrefs } from "@/lib/recommend/actions";
+import type { StarterInput } from "@/lib/starter-plan";
 import type { GraduationSettings, RequirementKind, RequirementRuleInput } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
 import { ClassSheet } from "./class-sheet";
+import { SuggestPanel, type Answers } from "./suggest-panel";
 import { DragGhost, DraggableTile, StaticTile, tileFlag } from "./tile";
 
 const FLAG_DOT: Record<string, string> = { eligible: "bg-green", warning: "bg-yellow", appeal: "bg-orange", locked: "bg-red" };
@@ -40,7 +46,35 @@ export interface BoardProps {
   tour?: boolean;
   /** Shown beside "For college" under the board, such as the review and comments. */
   footer?: React.ReactNode;
+  /** Class suggestions for the years ahead. Only the owner's own board gets them. */
+  suggest?: {
+    prefs: PlanPrefs;
+    /** The student has saved answers before. */
+    answered: boolean;
+    /** The student's own interest tags. */
+    interests: string[];
+    language: string | null;
+    starter: StarterInput | null;
+    workload: Workload;
+    /** There is a profile to save answers to. */
+    canSave: boolean;
+  };
+  /** Entries with comments on them. Removing one detaches its comments, so it goes through the class sheet. */
+  commented?: string[];
 }
+
+/** What the Board needs to show suggestions in its boxes and year headers. */
+interface SuggestUi {
+  rec: Recommendation;
+  cells: Map<string, Suggestion[]>;
+  canSave: boolean;
+  busy: boolean;
+  open: (focus: { grade: Grade; row: RowKey } | null) => void;
+  fill: (grade: Grade) => void;
+  cycleTime: (grade: Grade) => void;
+}
+/** Suggested electives shown on the Board per year. The panel lists the rest. */
+const BOARD_ELECTIVES = 3;
 
 const ordinal = (g: number) => `${g}th`;
 const collision: CollisionDetection = (args) => {
@@ -53,9 +87,31 @@ interface AddTarget { grade: number; requirement: { kind: RequirementKind; label
 function SpotTile({ spot, editable, onPick }: { spot: Spot; editable: boolean; onPick: (s: Spot) => void }) {
   if (!editable) return <div className="tile-empty">{spot.label}</div>;
   return (
-    <button type="button" className="tile-empty" onClick={() => onPick(spot)} aria-label={`${spot.label} for ${ordinal(spot.gradeLevel)} grade`}>
+    <button type="button" className="tile-empty" onClick={() => onPick(spot)} aria-label={spot.past ? `${spot.label} in ${ordinal(spot.gradeLevel)} grade` : `${spot.label} for ${ordinal(spot.gradeLevel)} grade`}>
       + {spot.label}
     </button>
+  );
+}
+
+/** A suggested class in a box. In a required spot it reads like the spot; anywhere else it is quieter, since it is optional. */
+function SuggestTile({ s, rowLabel, required, onOpen }: { s: Suggestion; rowLabel: string; required: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className={cn("tile-empty", !required && "opacity-75 hover:opacity-100 focus-visible:opacity-100")} onClick={onOpen} aria-label={`Suggested for ${rowLabel}, ${ordinal(s.grade)} grade: ${s.name}. See options.`}>
+      <span className="block text-xs">{required ? "Suggested" : "Idea"}</span>
+      <span className="block text-fg">{s.name}</span>
+    </button>
+  );
+}
+
+/** What is still open in one box: suggestions first, each standing in for one empty spot, then the spots left over. */
+function OpenTiles({ row, grade, editable, sug, onPick }: { row: BoardRow; grade: Grade; editable: boolean; sug?: SuggestUi; onPick: (s: Spot) => void }) {
+  const spots = row.cells[grade].spots;
+  const mine = (editable && sug?.cells.get(`${row.key}-${grade}`)) || [];
+  return (
+    <>
+      {mine.map((s, i) => <SuggestTile key={s.slug} s={s} rowLabel={row.label} required={i < spots.length} onOpen={() => sug!.open({ grade, row: row.key })} />)}
+      {spots.slice(mine.length).map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={editable} onPick={onPick} />)}
+    </>
   );
 }
 
@@ -94,7 +150,9 @@ function Cell({ row, grade, children }: { row: BoardRow; grade: Grade; children:
   );
 }
 
-function YearHead({ grade, ed, settings, now }: { grade: Grade; ed: PlanEditor; settings: GraduationSettings; now: boolean }) {
+function YearHead({ grade, ed, settings, now, sug }: { grade: Grade; ed: PlanEditor; settings: GraduationSettings; now: boolean; sug?: SuggestUi }) {
+  const load = sug?.rec.years[grade];
+  const picks = sug ? picksFor(sug.rec, grade).length : 0;
   const year = ed.summary.years.find((y) => y.grade === grade)!;
   const count = ed.entries.filter((e) => e.gradeLevel === grade).length;
   const need = grade === 12 ? settings.minFinalYear : settings.minPerYear;
@@ -123,6 +181,27 @@ function YearHead({ grade, ed, settings, now }: { grade: Grade; ed: PlanEditor; 
           <span>{describeWarning(full)}</span>
         </p>
       )}
+      {load?.heavy && (
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-fg">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-yellow" />
+          <span>This year looks heavy</span>
+          <Hint label="About a heavy year">An estimate from how many Honors and AP classes are planned, against the free time you said you have. It never blocks your plan.</Hint>
+        </p>
+      )}
+      {sug && load?.future && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          {picks > 0 && (
+            <button type="button" className="btn btn-sm" aria-disabled={sug.busy || undefined} onClick={() => !sug.busy && sug.fill(grade)} aria-label={`Fill ${ordinal(grade)} grade with ${picks} suggested ${picks === 1 ? "class" : "classes"}`}>
+              Fill this year
+            </button>
+          )}
+          {sug.canSave && (
+            <button type="button" className="text-xs font-medium text-accent-ink hover:underline" onClick={() => sug.cycleTime(grade)} aria-label={`Free time in ${ordinal(grade)} grade: ${TIME_LABEL[load.time]}. Change.`}>
+              {TIME_LABEL[load.time]}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -137,15 +216,15 @@ function RowHead({ row }: { row: BoardRow }) {
 }
 
 /** Desktop and tablet: subjects down the side, grades across the top, drag between grades. */
-function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick, onAdd }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAdd: (row: BoardRow, grade: Grade) => void;
+function Grid({ rows, ed, results, warns, settings, now, sug, onOpen, onPick, onAdd, onRemove }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; sug?: SuggestUi; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAdd: (row: BoardRow, grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
 }) {
   const byId = useMemo(() => new Map(ed.entries.map((e) => [e.id, e])), [ed.entries]);
   return (
     <DndContext id="board-dnd" sensors={ed.drag.sensors} collisionDetection={collision} onDragStart={ed.drag.onDragStart} onDragEnd={ed.drag.onDragEnd} onDragCancel={ed.drag.onDragCancel}>
       <div className="hidden grid-cols-[150px_repeat(4,minmax(0,1fr))] gap-x-2 gap-y-2 md:grid">
         <div />
-        {GRADES.map((g) => <YearHead key={g} grade={g} ed={ed} settings={settings} now={g === now} />)}
+        {GRADES.map((g) => <YearHead key={g} grade={g} ed={ed} settings={settings} now={g === now} sug={sug} />)}
         {rows.map((row) => (
           <div key={row.key} className="contents">
             <RowHead row={row} />
@@ -153,10 +232,10 @@ function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick, onAdd }
               <Cell key={g} row={row} grade={g}>
                 {row.cells[g].entryIds.map((id) => {
                   const e = byId.get(id)!;
-                  return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} onOpen={() => onOpen(id)} />;
+                  return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} onOpen={() => onOpen(id)} onRemove={onRemove(e)} />;
                 })}
-                {row.cells[g].spots.map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={ed.editable} onPick={onPick} />)}
-                {ed.canEdit && (row.cells[g].entryIds.length > 0 || row.cells[g].spots.length === 0) && (
+                <OpenTiles row={row} grade={g} editable={ed.editable} sug={sug} onPick={onPick} />
+                {ed.canEdit && (row.cells[g].entryIds.length > 0 || (row.cells[g].spots.length === 0 && !sug?.cells.has(`${row.key}-${g}`))) && (
                   <AddMore row={row} grade={g} disabled={!ed.editable} corner={row.cells[g].entryIds.length > 0} onAdd={onAdd} />
                 )}
               </Cell>
@@ -172,8 +251,8 @@ function Grid({ rows, ed, results, warns, settings, now, onOpen, onPick, onAdd }
 }
 
 /** Phones: one grade at a time, or every year as small colored blocks. */
-function PhoneBoard({ rows, ed, results, warns, settings, start, now, onOpen, onPick, onAddTo }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAddTo: (grade: Grade) => void;
+function PhoneBoard({ rows, ed, results, warns, settings, start, now, sug, onOpen, onPick, onAddTo, onRemove }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; sug?: SuggestUi; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAddTo: (grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
 }) {
   const [view, setView] = useState<Grade | "all">(start);
   const byId = new Map(ed.entries.map((e) => [e.id, e]));
@@ -224,14 +303,14 @@ function PhoneBoard({ rows, ed, results, warns, settings, start, now, onOpen, on
         </div>
       ) : (
         <div className="space-y-4">
-          <YearHead grade={view} ed={ed} settings={settings} now={view === now} />
-          {rows.filter((r) => r.cells[view].entryIds.length + r.cells[view].spots.length > 0).map((row) => (
+          <YearHead grade={view} ed={ed} settings={settings} now={view === now} sug={sug} />
+          {rows.filter((r) => r.cells[view].entryIds.length + r.cells[view].spots.length > 0 || sug?.cells.has(`${r.key}-${view}`)).map((row) => (
             <section key={row.key} aria-label={row.label} className="space-y-1.5">
               <RowHead row={row} />
               {row.cells[view].entryIds.map((id) => (
-                <StaticTile key={id} entry={byId.get(id)!} result={results.get(id)} warnings={warns.get(id)} onOpen={() => onOpen(id)} />
+                <StaticTile key={id} entry={byId.get(id)!} result={results.get(id)} warnings={warns.get(id)} onOpen={() => onOpen(id)} onRemove={onRemove(byId.get(id)!)} />
               ))}
-              {row.cells[view].spots.map((s, i) => <SpotTile key={`${s.kind}-${i}`} spot={s} editable={ed.editable} onPick={onPick} />)}
+              <OpenTiles row={row} grade={view} editable={ed.editable} sug={sug} onPick={onPick} />
             </section>
           ))}
           {ed.canEdit && (
@@ -271,6 +350,91 @@ export function Board(props: BoardProps) {
   const start = Math.min(12, Math.max(9, nowGrade ?? 9)) as Grade;
 
   const rows = useMemo(() => buildBoard(ed.entries, ed.summary, nowGrade), [ed.entries, ed.summary, nowGrade]);
+  const emptyPast = useMemo(() => emptyPastGrades(ed.entries, nowGrade), [ed.entries, nowGrade]);
+
+  // Suggestions: the owner's own editable board only.
+  const sg = ed.canEdit ? props.suggest : undefined;
+  const [prefs, setPrefs] = useState<PlanPrefs>(sg?.prefs ?? DEFAULT_PREFS);
+  const [seenPrefs, setSeenPrefs] = useState(sg?.prefs);
+  if (seenPrefs !== sg?.prefs) { setSeenPrefs(sg?.prefs); setPrefs(sg?.prefs ?? DEFAULT_PREFS); }
+  const [myInterests, setMyInterests] = useState(sg?.interests ?? []);
+  const [answered, setAnswered] = useState(sg?.answered ?? false);
+  const [prefError, setPrefError] = useState<string | null>(null);
+  const [, startPrefs] = useTransition();
+  const [panel, setPanel] = useState<{ focus: { grade: Grade; row: RowKey } | null } | null>(null);
+  const rec = useMemo(() => {
+    if (!sg) return null;
+    const spots = rows.flatMap((r) => GRADES.flatMap((g) => r.cells[g].spots));
+    return recommend({
+      courses, entries: ed.entries, spots, currentGrade: nowGrade, prior, language: sg.language, interests: myInterests, prefs,
+      workload: sg.workload, settings, starter: sg.starter,
+    });
+  }, [sg, rows, courses, ed.entries, nowGrade, prior, myInterests, prefs, settings]);
+  const sugCells = useMemo(() => {
+    const m = new Map<string, Suggestion[]>();
+    const extra: Record<number, number> = {};
+    for (const s of rec?.suggestions ?? []) {
+      if (!s.marked) continue;
+      if (s.kind === "elective" && s.source !== "spot") {
+        extra[s.grade] = (extra[s.grade] ?? 0) + 1;
+        if (extra[s.grade] > BOARD_ELECTIVES) continue;
+      }
+      const key = `${s.row}-${s.grade}`;
+      m.set(key, [...(m.get(key) ?? []), s]);
+    }
+    return m;
+  }, [rec]);
+  const courseBySlug = useMemo(() => new Map(courses.map((c) => [c.slug, c])), [courses]);
+  function savePrefs(next: PlanPrefs) {
+    if (!sg?.canSave) return;
+    setPrefs(next);
+    setPrefError(null);
+    startPrefs(async () => {
+      try {
+        const r = await savePlanPrefs(next);
+        if (!r.ok) { setPrefError(r.error); setPrefs(sg.prefs); }
+      } catch { setPrefError(SAVE_INTERRUPTED); }
+    });
+  }
+  async function saveAnswers(a: Answers): Promise<string | null> {
+    const next: PlanPrefs = { time: a.time, push: a.push, wanted: a.wanted };
+    const r = await saveAnswersAction({ prefs: next, interests: a.interests });
+    if (!r.ok) return r.error;
+    setPrefs(next);
+    setMyInterests(a.interests);
+    setAnswered(true);
+    return null;
+  }
+  const fill = (grade: Grade) => {
+    if (!rec) return;
+    ed.actions.addMany(picksFor(rec, grade).map((s) => courseBySlug.get(s.slug)).filter((c): c is PanelCourse => !!c), grade);
+  };
+  const sug: SuggestUi | undefined = rec && sg ? {
+    rec, cells: sugCells, canSave: sg.canSave, busy: !ed.editable, open: (focus) => setPanel({ focus }), fill,
+    cycleTime: (grade) => savePrefs({ ...prefs, time: { ...prefs.time, [String(grade)]: TIMES[(TIMES.indexOf(timeFor(prefs, grade)) + 1) % TIMES.length] } }),
+  } : undefined;
+  const markedCount = rec ? rec.suggestions.filter((s) => s.marked).length : 0;
+  const markedYears = rec ? GRADES.filter((g) => picksFor(rec, g).length > 0) : [];
+
+  // Quick remove: gone in one tap, back in one tap. A class with comments goes through its sheet, which asks first.
+  const commented = useMemo(() => new Set(props.commented ?? []), [props.commented]);
+  const [undo, setUndo] = useState<{ courseId: string; name: string; grade: number; credits?: TeacherAssistantCredits } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 10_000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+  const quickRemove = (e: EntryView) => {
+    const ta = e.slug === TEACHER_ASSISTANT_SLUG;
+    // Planned classes only. One with hand-set credits keeps removal in its sheet, since Undo could not bring those back.
+    if (!ed.canEdit || e.status !== "PLANNED" || (!ta && e.credits !== e.courseCredits)) return undefined;
+    return () => {
+      if (!ed.editable) return;
+      if (commented.has(e.id)) { setOpenId(e.id); return; }
+      ed.actions.remove(e.id);
+      setUndo({ courseId: e.courseId, name: e.name, grade: e.gradeLevel, credits: ta ? (e.credits as TeacherAssistantCredits) : undefined });
+    };
+  };
   const spotCount = rows.reduce((n, r) => n + GRADES.reduce((m, g) => m + r.cells[g].spots.length, 0), 0);
   // Every planned class with a colored flag, so the headline and the legend only mention what is really on the board.
   const flags = useMemo(() => {
@@ -333,7 +497,7 @@ export function Board(props: BoardProps) {
             <a href={`/plans/${props.plan.id}/print`} className="btn btn-ghost">Print</a>
           )}
           {ed.canEdit && (
-            <Button variant="primary" disabled={!ed.editable} onClick={() => setAdd({ grade: start, requirement: null })}>
+            <Button variant={sug ? "default" : "primary"} disabled={!ed.editable} onClick={() => setAdd({ grade: start, requirement: null })}>
               Add a class
             </Button>
           )}
@@ -343,6 +507,27 @@ export function Board(props: BoardProps) {
       {props.navigation}
 
       {(tour || ed.entries.length === 0) && !readOnly && <Tour />}
+
+      {/* The one loud thing on the Board: where suggestions come from and how to get them. */}
+      {sug && (markedYears.length > 0 || emptyPast.length > 0 || GRADES.some((g) => sug.rec.years[g].future)) && (
+        <aside aria-label="Class suggestions" className="soft mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold">
+              {markedCount > 0
+                ? `${markedCount} suggested ${markedCount === 1 ? "class" : "classes"} for ${markedYears.map(ordinal).join(", ")} grade`
+                : emptyPast.length > 0 ? "Add the classes you took to get suggestions" : "Get class suggestions for the years ahead"}
+            </p>
+            <p className="mt-0.5 text-sm text-muted">
+              {emptyPast.length > 0
+                ? <>{emptyPast.map(ordinal).join(" and ")} grade {emptyPast.length === 1 ? "is" : "are"} empty. <Link href="/import" className="font-medium text-accent-ink hover:underline">Import your transcript</Link> or add them below, and suggestions build on your real classes.</>
+                : markedCount > 0 ? (answered || !sug.canSave ? "From your classes, grades and answers. You choose each one." : "From your classes and grades. Answer a few optional questions to make them fit you.")
+                  : "Answer a few optional questions about what you like and how much free time you have."}
+            </p>
+            {prefError && <p role="alert" className="mt-1 text-sm text-red">{prefError}</p>}
+          </div>
+          <Button variant="primary" onClick={() => sug.open(null)}>{markedCount > 0 ? "See suggestions" : "Suggest classes"}</Button>
+        </aside>
+      )}
 
       {(readOnly || !ed.canEdit || notes) && (
         <ul className="mb-6 space-y-1.5 text-sm">
@@ -357,10 +542,29 @@ export function Board(props: BoardProps) {
         </ul>
       )}
 
-      {!openEntry && !add && saveNotice}
+      {!openEntry && !add && !panel && saveNotice}
 
-      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} onOpen={setOpenId} onPick={pick} onAdd={addTo} />
-      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} onOpen={setOpenId} onPick={pick} onAddTo={(grade) => setAdd({ grade, requirement: null })} />
+      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} sug={sug} onOpen={setOpenId} onPick={pick} onAdd={addTo} onRemove={quickRemove} />
+      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} sug={sug} onOpen={setOpenId} onPick={pick} onAddTo={(grade) => setAdd({ grade, requirement: null })} onRemove={quickRemove} />
+
+      {undo && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6">
+          <div role="status" className="soft pointer-events-auto flex items-center gap-3 bg-fill-3 py-2 pl-4 pr-2 text-sm shadow-[0_12px_32px_rgb(0_0_0/0.5)]">
+            <span>Removed {undo.name}.</span>
+            <Button
+              size="sm"
+              disabled={!ed.editable}
+              onClick={() => {
+                const c = courses.find((x) => x.id === undo.courseId);
+                if (c && !ed.inPlan.has(c.id)) ed.actions.add(c, undo.grade, undo.credits);
+                setUndo(null);
+              }}
+            >
+              Undo
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Only the colors that are on the board right now, in the same words the tiles use. The rest waits behind the "i". */}
       <ul aria-label="What the dots mean" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-muted">
@@ -426,6 +630,34 @@ export function Board(props: BoardProps) {
         subject={add?.subject ?? null}
         onClearRequirement={() => setAdd((a) => (a ? { ...a, requirement: null, subject: null } : a))}
       />
+      {sug && (
+        <SuggestPanel
+          open={!!panel}
+          focus={panel?.focus ?? null}
+          onClose={() => setPanel(null)}
+          rec={sug.rec}
+          prefs={prefs}
+          myInterests={myInterests}
+          interestTags={interests}
+          courses={courses}
+          canSave={sug.canSave}
+          answered={answered}
+          emptyPast={emptyPast}
+          busy={!ed.editable}
+          notice={saveNotice}
+          onAdd={(s) => {
+            const c = courseBySlug.get(s.slug);
+            if (c && !ed.inPlan.has(c.id)) ed.actions.add(c, s.grade);
+          }}
+          onFill={fill}
+          onPush={(subject: Core, push: Push | null) => savePrefs({ ...prefs, push: { ...prefs.push, [subject]: push ?? undefined } })}
+          onPickOther={(grade, row) => {
+            setPanel(null);
+            setAdd({ grade, requirement: null, subject: { row, label: ROWS.find((r) => r.key === row)!.label } });
+          }}
+          onSaveAnswers={saveAnswers}
+        />
+      )}
       <ClassSheet
         entry={openEntry}
         result={openEntry ? ed.results.get(openEntry.id) : undefined}

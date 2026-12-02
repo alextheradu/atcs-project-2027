@@ -1,5 +1,6 @@
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { canDemoteAdmin } from "./guards";
 import type { Department, PolicyResult, Role } from "./policy";
 
 /** Applies grants and the ADMIN_EMAILS bootstrap to a user who already exists. */
@@ -12,6 +13,16 @@ export async function applyToExistingUser(userId: string, email: string, result:
     // Bootstrap only: never re-promote after an admin deliberately changed this role.
     const admins = await db.user.count({ where: { role: "ADMIN" } });
     if (admins > 0) return;
+  }
+
+  // The last admin stays an admin. The admin screens check this, but a grant can also reach an admin through
+  // an email they linked later, and that grant is applied here at sign-in with nobody watching.
+  if (user.role === "ADMIN") {
+    const adminCount = await db.user.count({ where: { role: "ADMIN" } });
+    if (!canDemoteAdmin({ adminCount, targetIsAdmin: true, newRole: result.role as Role })) {
+      await writeAudit({ actor: null, action: "user.role_grant_blocked_last_admin", entityType: "User", entityId: userId, before: { role: user.role }, after: { role: user.role } });
+      return;
+    }
   }
 
   await db.$transaction(async (tx) => {

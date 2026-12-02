@@ -69,6 +69,31 @@ export async function createTimelineEvent(input: unknown): Promise<ActionResult<
   return { ok: true, data: { id: row.id } };
 }
 
+/**
+ * Change a date in place. Deleting and adding again would drop the window from requests sent inside it and
+ * send its reminders a second time, because both are tied to the event's id.
+ */
+export async function updateTimelineEvent(eventId: unknown, input: unknown): Promise<ActionResult> {
+  const actor = await admin();
+  const eid = id.safeParse(eventId);
+  if (!eid.success) return fail("Event not found.");
+  const p = timelineSchema.safeParse(input);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the dates.");
+  const existing = await db.timelineEvent.findUnique({ where: { id: eid.data } });
+  if (!existing) return fail("Event not found.");
+  const day = (d: Date | null | undefined) => d?.toISOString().slice(0, 10) ?? null;
+  await db.$transaction(async (tx) => {
+    await tx.timelineEvent.update({ where: { id: existing.id }, data: { ...p.data, closesAt: p.data.closesAt ?? null } });
+    await writeAudit({
+      actor, action: "timeline.updated", entityType: "TimelineEvent", entityId: existing.id,
+      before: { kind: existing.kind, audience: existing.audience, label: existing.label, schoolYear: existing.schoolYear, opensAt: day(existing.opensAt), closesAt: day(existing.closesAt) },
+      after: { kind: p.data.kind, audience: p.data.audience, label: p.data.label, schoolYear: p.data.schoolYear, opensAt: day(p.data.opensAt), closesAt: day(p.data.closesAt) },
+    }, tx);
+  });
+  revalidatePath("/admin/timeline");
+  return { ok: true };
+}
+
 export async function deleteTimelineEvent(eventId: unknown): Promise<ActionResult> {
   const actor = await admin();
   const eid = id.safeParse(eventId);

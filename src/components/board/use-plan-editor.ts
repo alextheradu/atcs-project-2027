@@ -8,7 +8,7 @@ import type { TeacherAssistantCredits } from "@/lib/catalog/teacher-assistant";
 import { eligibilityWarnings, evaluatePlan, type PlanCourse, type StudentPrior } from "@/lib/eligibility";
 import { guidanceFor, type GuidanceConfig } from "@/lib/guidance";
 import { computeWarnings } from "@/lib/plan-warnings";
-import { addEntry, moveEntry, removeEntry, updateEntry, type ActionResult } from "@/lib/plans/actions";
+import { addEntries, addEntry, moveEntry, removeEntry, updateEntry, type ActionResult } from "@/lib/plans/actions";
 import { isEditable } from "@/lib/plans/schemas";
 import { toTracked, toWarnEntry, type EntryView } from "@/lib/plans/view";
 import { summarize, type GraduationSettings, type RequirementRuleInput } from "@/lib/requirements";
@@ -117,6 +117,12 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
   }
 
   const courseIdOf = (id: string) => entries.find((e) => e.id === id)!.courseId;
+  const tempEntry = (course: PanelCourse, grade: number, credits?: number): EntryView => ({
+    id: `tmp-${crypto.randomUUID()}`, courseId: course.id, slug: course.slug, name: course.name, department: course.department,
+    level: course.level, duration: course.duration, gradeLevel: grade, status: "PLANNED", grade: null, credits: credits ?? course.credits,
+    courseCredits: course.courseCredits, gradesOffered: course.gradesOffered,
+    tags: course.tags as EntryView["tags"], rules: course.rules, prereqText: course.prereqText, approvedAppeal: false,
+  });
 
   const actions = {
     move: (id: string, grade: number) =>
@@ -142,14 +148,22 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
         () => updateEntry({ entryId: id, ...patch }),
       ),
     add: (course: PanelCourse, grade: number, credits?: TeacherAssistantCredits) => {
-      const temp: EntryView = {
-        id: `tmp-${crypto.randomUUID()}`, courseId: course.id, slug: course.slug, name: course.name, department: course.department,
-        level: course.level, duration: course.duration, gradeLevel: grade, status: "PLANNED", grade: null, credits: credits ?? course.credits,
-        courseCredits: course.courseCredits, gradesOffered: course.gradesOffered,
-        tags: course.tags as EntryView["tags"], rules: course.rules, prereqText: course.prereqText, approvedAppeal: false,
-      };
+      const temp = tempEntry(course, grade, credits);
       const selection = { courseId: course.id, gradeLevel: grade, credits };
       run({ kind: "add", ...selection }, () => setEntries((es) => [...es, temp]), () => addEntry({ planId: plan.id, ...selection }));
+    },
+    /** "Fill this year": several classes at once, all or nothing. Nothing typed is at stake, so no pending draft is kept. */
+    addMany: (list: PanelCourse[], grade: number) => {
+      const fresh = list.filter((c) => !inPlan.has(c.id));
+      if (!editable || fresh.length === 0) return;
+      setError(null);
+      setEntries((es) => [...es, ...fresh.map((c) => tempEntry(c, grade))]);
+      startTransition(async () => {
+        try {
+          const r = await addEntries({ planId: plan.id, gradeLevel: grade, courseIds: fresh.map((c) => c.id) });
+          if (!r.ok) { setError(r.error); setEntries(serverEntries); }
+        } catch { setError(SAVE_INTERRUPTED); setEntries(serverEntries); }
+      });
     },
   };
 

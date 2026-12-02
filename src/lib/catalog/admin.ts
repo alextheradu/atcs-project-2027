@@ -266,24 +266,36 @@ export async function importCatalogCsv(csv: unknown): Promise<ActionResult<{ cre
 
   let created = 0;
   let updated = 0;
+  let changed = 0;
   await db.$transaction(async (tx) => {
     for (const c of valid) {
-      const existing = await tx.course.findUnique({ where: { slug: c.slug }, select: { id: true } });
+      // A file can rewrite every field of every course, so each course it changes gets its own before and
+      // after, like an edit made by hand. A row that changes nothing writes no audit row.
+      const existing = await tx.course.findUnique({ where: { slug: c.slug }, include });
       if (existing) {
         await tx.courseRequirement.deleteMany({ where: { courseId: existing.id } });
-        await tx.course.update({
+        const after = await tx.course.update({
           where: { id: existing.id },
           data: { ...scalar(c), archived: c.archived, requirements: { create: c.requirements }, interests: { set: c.interests.map((slug) => ({ slug })) } },
+          include,
         });
+        const was = snapshot(existing);
+        const now = snapshot(after);
+        if (JSON.stringify(was) !== JSON.stringify(now)) {
+          await writeAudit({ actor, action: "course.updated", entityType: "Course", entityId: existing.id, before: was, after: now }, tx);
+          changed++;
+        }
         updated++;
       } else {
-        await tx.course.create({
+        const row = await tx.course.create({
           data: { slug: c.slug, ...scalar(c), archived: c.archived, requirements: { create: c.requirements }, interests: { connect: c.interests.map((slug) => ({ slug })) } },
+          include,
         });
+        await writeAudit({ actor, action: "course.created", entityType: "Course", entityId: row.id, after: snapshot(row) }, tx);
         created++;
       }
     }
-    await writeAudit({ actor, action: "catalog.csv_import", entityType: "Course", after: { created, updated } }, tx);
+    await writeAudit({ actor, action: "catalog.csv_import", entityType: "Course", after: { created, updated, changed } }, tx);
   });
   revalidatePath("/courses");
   revalidatePath("/admin/catalog");

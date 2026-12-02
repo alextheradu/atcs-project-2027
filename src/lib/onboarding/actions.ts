@@ -34,7 +34,11 @@ async function progress(userId: string, step: number) {
 
 /** Before sign-in. Under 13 stores nothing and blocks this browser for a few hours. 13 or older is remembered only as a signed flag. */
 export async function answerAge(over13: boolean): Promise<void> {
-  (await cookies()).set(AGE_COOKIE, signAge(over13 ? "over13" : "under13", secret()), {
+  const jar = await cookies();
+  // An "under 13" answer stays until it expires. This action is callable directly, so a second call saying
+  // "13 or older" must not lift the block (confirmAgeAndSignIn has the same guard).
+  if (verifyAge(jar.get(AGE_COOKIE)?.value, secret()) === "under13") return;
+  jar.set(AGE_COOKIE, signAge(over13 ? "over13" : "under13", secret()), {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: AGE_TTL_MS / 1000,
   });
 }

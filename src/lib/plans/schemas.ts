@@ -13,6 +13,13 @@ export const ENTRY_STATUSES = ["PLANNED", "IN_PROGRESS", "COMPLETED"] as const;
 
 export const teacherAssistantCreditsSchema = z.literal(TEACHER_ASSISTANT_LENGTHS.map(({ credits }) => credits));
 export const addEntrySchema = z.object({ planId: id, courseId: id, gradeLevel, credits: teacherAssistantCreditsSchema.optional() });
+/** "Fill this year": several classes for one grade, all or nothing. A year never holds more than this many. */
+export const MAX_FILL = 12;
+export const addEntriesSchema = z.object({
+  planId: id,
+  gradeLevel,
+  courseIds: z.array(id).min(1).max(MAX_FILL).refine((ids) => new Set(ids).size === ids.length, "Each class once."),
+});
 export const moveEntrySchema = z.object({ entryId: id, gradeLevel });
 export const updateEntrySchema = z.object({
   entryId: id,

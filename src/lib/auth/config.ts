@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { cookies, headers } from "next/headers";
+import { AGE_COOKIE, verifyAge } from "@/lib/age-gate";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
@@ -35,6 +36,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account?.provider !== "google" || !profile?.email) return false;
       const email = normalizeEmail(profile.email);
       const verified = profile.email_verified === true;
+
+      // The age gate holds here too, not only in the sign-in button's action: a request sent straight to the
+      // Auth.js sign-in route from a browser that answered "under 13" must not create an account.
+      const secret = process.env.AUTH_SECRET;
+      if (secret && verifyAge((await cookies()).get(AGE_COOKIE)?.value, secret) === "under13") return "/?error=under_13";
 
       try {
         enforceLimit("signIn", await clientKey());

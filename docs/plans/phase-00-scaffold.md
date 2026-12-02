@@ -6,7 +6,7 @@
 
 **Remaining**
 - [ ] Owner reviews `/styleguide` (run `npm run dev`, open `http://localhost:3100/styleguide`).
-- [ ] Add `docs/source/` folder note. It is gitignored.
+- [x] Add `docs/source/` folder note. It is gitignored. (In the AGENTS.md map and the README.)
 - [ ] Add app shell placeholder only when Phase 1 needs it.
 
 **Verify**: `npm run typecheck && npm run lint && npm test && npm run build`.

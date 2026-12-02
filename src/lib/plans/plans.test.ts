@@ -50,6 +50,7 @@ const calls: [string, () => Promise<unknown>][] = [
   ["deletePlan", () => plans.deletePlan("p1")],
   ["setPrimaryPlan", () => plans.setPrimaryPlan("p1")],
   ["addEntry", () => plans.addEntry({ planId: "p1", courseId: "c1", gradeLevel: 9 })],
+  ["addEntries", () => plans.addEntries({ planId: "p1", gradeLevel: 10, courseIds: ["c1"] })],
   ["moveEntry", () => plans.moveEntry({ entryId: "e1", gradeLevel: 10 })],
   ["removeEntry", () => plans.removeEntry("e1")],
   ["updateEntry", () => plans.updateEntry({ entryId: "e1", status: "COMPLETED" })],
@@ -95,6 +96,7 @@ describe("staff cannot edit a student's plan through these actions", () => {
       fakeDb.planEntry.findFirst.mockResolvedValue(null);
       for (const run of [
         () => plans.addEntry({ planId: "p1", courseId: "c1", gradeLevel: 9 }),
+        () => plans.addEntries({ planId: "p1", gradeLevel: 10, courseIds: ["c1"] }),
         () => plans.moveEntry({ entryId: "e1", gradeLevel: 10 }),
         () => plans.removeEntry("e1"),
         () => plans.deletePlan("p1"),
@@ -115,6 +117,7 @@ describe("submitted and approved plans are read-only", () => {
       fakeDb.course.findUnique.mockResolvedValue(course());
       const results = await Promise.all([
         plans.addEntry({ planId: "p1", courseId: "c1", gradeLevel: 9 }),
+        plans.addEntries({ planId: "p1", gradeLevel: 10, courseIds: ["c1"] }),
         plans.moveEntry({ entryId: "e1", gradeLevel: 10 }),
         plans.removeEntry("e1"),
         plans.updateEntry({ entryId: "e1", status: "COMPLETED" }),
@@ -308,5 +311,47 @@ describe("addEntry and approved appeals", () => {
     await plans.addEntry({ planId: "p1", courseId: "c1", gradeLevel: 11 });
     expect(fakeDb.appeal.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: "u1", targetCourseId: "c1", status: "APPROVED" } }));
     expect(fakeDb.planEntry.create.mock.calls.at(-1)?.[0].data.overrideAppealId).toBe("ap1");
+  });
+});
+
+describe("addEntries (Fill this year)", () => {
+  const input = { planId: "p1", gradeLevel: 11, courseIds: ["c1", "c2"] };
+  beforeEach(() => {
+    fakeDb.plan.findFirst.mockResolvedValue(plan());
+    fakeDb.course.findMany.mockResolvedValue([course({ id: "c2", name: "Physics", credits: 5 }), course()]);
+    fakeDb.planEntry.findMany.mockResolvedValue([]);
+    fakeDb.appeal.findMany.mockResolvedValue([{ id: "ap2", targetCourseId: "c2" }]);
+    fakeDb.planEntry.create.mockResolvedValueOnce({ id: "n1" }).mockResolvedValueOnce({ id: "n2" });
+  });
+  it("adds every class to the caller's own plan in the order asked, with approved reviews attached", async () => {
+    expect(await plans.addEntries(input)).toEqual({ ok: true, data: { ids: ["n1", "n2"] } });
+    expect(fakeDb.plan.findFirst).toHaveBeenCalledWith({ where: { id: "p1", ownerId: "me" } });
+    expect(fakeDb.planEntry.create.mock.calls.map((c) => [c[0].data.courseId, c[0].data.gradeLevel, c[0].data.status, c[0].data.overrideAppealId])).toEqual([
+      ["c1", 11, "PLANNED", null], ["c2", 11, "PLANNED", "ap2"],
+    ]);
+  });
+  it("adds nothing when one class is missing, archived, not plannable or already there", async () => {
+    fakeDb.course.findMany.mockResolvedValue([course()]);
+    expect((await plans.addEntries(input)).ok).toBe(false);
+    fakeDb.course.findMany.mockResolvedValue([course(), course({ id: "c2", archived: true })]);
+    expect((await plans.addEntries(input)).ok).toBe(false);
+    fakeDb.course.findMany.mockResolvedValue([course(), course({ id: "c2", plannable: false })]);
+    expect((await plans.addEntries(input)).ok).toBe(false);
+    fakeDb.course.findMany.mockResolvedValue([course(), course({ id: "c2" })]);
+    fakeDb.planEntry.findMany.mockResolvedValue([{ courseId: "c2" }]);
+    expect((await plans.addEntries(input)).ok).toBe(false);
+    expect(fakeDb.planEntry.create).not.toHaveBeenCalled();
+  });
+  it("respects the plan's size limit", async () => {
+    fakeDb.planEntry.findMany.mockResolvedValue(Array.from({ length: 59 }, (_, i) => ({ courseId: `x${i}` })));
+    expect((await plans.addEntries(input)).ok).toBe(false);
+    expect(fakeDb.planEntry.create).not.toHaveBeenCalled();
+  });
+  it("rejects bad input: no classes, too many, repeats, a grade out of range", async () => {
+    for (const bad of [
+      { ...input, courseIds: [] }, { ...input, courseIds: Array.from({ length: 13 }, (_, i) => `c${i}`) },
+      { ...input, courseIds: ["c1", "c1"] }, { ...input, gradeLevel: 8 }, { ...input, gradeLevel: 13 },
+    ]) expect((await plans.addEntries(bad)).ok).toBe(false);
+    expect(fakeDb.plan.findFirst).not.toHaveBeenCalled();
   });
 });

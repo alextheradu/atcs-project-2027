@@ -18,7 +18,7 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
     }),
     db.plan.findMany({
       where: { isPrimary: true, owner: { role: "STUDENT", ...(opts.gradYear ? { profile: { gradYear: opts.gradYear } } : {}) } },
-      take: MAX_PLANS,
+      take: MAX_PLANS + 1,
       orderBy: { updatedAt: "desc" },
       select: {
         id: true, name: true, status: true,
@@ -27,13 +27,16 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
       },
     }),
     db.planEntry.findMany({
-      where: { plan: { isPrimary: true, owner: { role: "STUDENT" } } },
+      where: { plan: { isPrimary: true, owner: { role: "STUDENT", ...(opts.gradYear ? { profile: { gradYear: opts.gradYear } } : {}) } } },
       select: { courseId: true, gradeLevel: true, plan: { select: { ownerId: true, status: true, isPrimary: true } } },
     }),
     db.studentProfile.findMany({ where: { gradYear: { not: null }, user: { role: "STUDENT" } }, distinct: ["gradYear"], select: { gradYear: true }, orderBy: { gradYear: "asc" } }),
   ]);
 
-  const offTrack = primaries
+  // One extra row tells us the scan was cut, so the page can say so instead of looking complete.
+  const capped = primaries.length > MAX_PLANS;
+  const scannedPlans = capped ? primaries.slice(0, MAX_PLANS) : primaries;
+  const offTrack = scannedPlans
     .map((p) => {
       const tracked = p.entries.map((e) => ({
         id: e.id, gradeLevel: e.gradeLevel, status: e.status, credits: Number(e.credits), courseCredits: Number(e.course.credits),
@@ -53,7 +56,8 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
   return {
     pending: pending.map((p) => ({ id: p.id, name: p.name, student: p.owner.name ?? p.owner.email, submittedAt: p.submittedAt })),
     offTrack,
-    scanned: primaries.length,
+    scanned: scannedPlans.length,
+    capped,
     demand: demandRowsNamed,
     gradYears: years.map((y) => y.gradYear as number),
   };

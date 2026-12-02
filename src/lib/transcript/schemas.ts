@@ -19,6 +19,8 @@ const base = z.object({
   suggestions: z.array(z.object({ title: z.string().trim().min(2).max(120), courseId: id })).max(MAX_IMPORT_ROWS).default([]),
   /** Titles that are not in the catalog at all. They go to a counselor or admin. */
   missing: z.array(z.object({ title: z.string().trim().min(2).max(120) })).max(MAX_IMPORT_ROWS).default([]),
+  /** The "Class of YYYY" line of the transcript. Fills the graduation year when the profile has none. */
+  classOf: z.number().int().min(2000).max(2100).nullable().optional(),
 });
 export const importSchema = base.refine((v) => v.rows.length + v.missing.length > 0, { message: "Pick at least one course." });
 export type ImportInput = z.infer<typeof importSchema>;

@@ -38,4 +38,4 @@ Owner signs in with Google, sees role-aware nav, uses `/admin/users`. Staff role
 ## Remaining for the checkpoint
 
 - [ ] Owner adds `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`, signs in, and tries the link-email flow.
-- [ ] Origin check helper for route handlers (moved to Phase 11).
+- [x] Origin check for route handlers. No shared helper: the cron routes need `CRON_SECRET`, and `/api/export` refuses requests another site started (DECISIONS 2026-11-04 and 2026-12-01).

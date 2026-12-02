@@ -32,7 +32,7 @@ async function save(input: unknown, source: "IMPORT" | "MANUAL"): Promise<Action
 
   const parsed = importSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the courses and try again.");
-  const { planId, rows, suggestions, missing } = parsed.data;
+  const { planId, rows, suggestions, missing, classOf } = parsed.data;
 
   // Ownership is part of the query, so another student's plan is simply not found.
   const plan = await db.plan.findFirst({ where: { id: planId, ownerId: user.id }, select: { id: true, status: true } });
@@ -89,6 +89,9 @@ async function save(input: unknown, source: "IMPORT" | "MANUAL"): Promise<Action
         sentToStaff++;
       }
     }
+    // "Class of YYYY" fills the graduation year only when the profile has none. The year a student picked
+    // in onboarding wins, and a hand entry carries no such line.
+    if (source === "IMPORT" && classOf) await tx.studentProfile.updateMany({ where: { userId: user.id, gradYear: null }, data: { gradYear: classOf } });
     await tx.plan.update({ where: { id: planId }, data: { updatedAt: new Date() } });
     // Counts only. The titles and grades stay out of the audit log.
     await writeAudit({ actor: user, action: source === "IMPORT" ? "plan.import" : "plan.bulk_add", entityType: "Plan", entityId: planId, after: { added: fresh.length, requests: sentToStaff } }, tx);

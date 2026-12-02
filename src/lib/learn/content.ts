@@ -24,6 +24,7 @@ export const LEARN_CARDS: LearnCard[] = [
     body: [
       "Besides 120 total credits, each subject has a minimum: English, math, science, social studies, world language, the arts, financial literacy, health and physical education, and 21st century life and careers.",
       "Your board has a row for each one. Outlined spots show what is still missing, and clicking one shows the classes that fill it.",
+      "New Jersey also asks for a state graduation assessment. The planner does not track it. Your counselor can tell you where you stand.",
     ],
   },
   {

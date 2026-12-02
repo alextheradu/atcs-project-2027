@@ -73,6 +73,11 @@ describe("reviewer scope", () => {
     expect(canView({ id: "u2", role: "STUDENT", departments: [] }, appeal)).toBe(false);
     expect(canView(sup, appeal)).toBe(true);
     expect(canView({ ...sup, departments: ["ART"] }, appeal)).toBe(false);
+    // Counselors read any student's request, but never decide one.
+    const counselor = { id: "c", role: "COUNSELOR", departments: [] };
+    expect(canView(counselor, appeal)).toBe(true);
+    expect(canReview(counselor, appeal.department)).toBe(false);
+    expect(canView({ id: "i", role: "INCOMING", departments: [] }, appeal)).toBe(false);
   });
 });
 

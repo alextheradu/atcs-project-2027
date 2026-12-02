@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   startStep: number;
+  /** An onboarded student asked to accept a new policy version: accept, then straight back to the app. */
+  reprompt?: boolean;
   cohort: "CURRENT" | "INCOMING_8" | null;
   policies: { id: string; kind: string; title: string; summary: string; href: string }[];
   interests: { slug: string; label: string }[];
@@ -20,6 +22,9 @@ interface Props {
 
 const GRADE_OPTS = ["A_PLUS", "A", "A_MINUS", "B_PLUS", "B", "B_MINUS", "C_PLUS", "C", "C_MINUS", "D_PLUS", "D"];
 const GRADE_LABEL: Record<string, string> = { A_PLUS: "A+", A: "A", A_MINUS: "A-", B_PLUS: "B+", B: "B", B_MINUS: "B-", C_PLUS: "C+", C: "C", C_MINUS: "C-", D_PLUS: "D+", D: "D" };
+/** "Prefer not to say" is its own choice on the form. Like "I don't know yet", it stores no grade. */
+const NO_ANSWER = "NO_ANSWER";
+const answered = (v: string) => (v === NO_ANSWER ? "" : v);
 const TITLES = ["Your grade", "Privacy and terms", "The basics", "About you", "Your goals", "Notifications", "Done"];
 
 function GradeSelect({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -27,14 +32,15 @@ function GradeSelect({ label, value, onChange }: { label: string; value: string;
     <label className="space-y-1 text-[14px]">
       <span className="text-muted">{label}</span>
       <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">I don&apos;t know yet / prefer not to say</option>
+        <option value="">I don&apos;t know yet</option>
+        <option value={NO_ANSWER}>Prefer not to say</option>
         {GRADE_OPTS.map((g) => <option key={g} value={g}>{GRADE_LABEL[g]}</option>)}
       </select>
     </label>
   );
 }
 
-export function Wizard({ startStep, cohort: startCohort, policies, interests, needsAgeBox }: Props) {
+export function Wizard({ startStep, reprompt = false, cohort: startCohort, policies, interests, needsAgeBox }: Props) {
   const router = useRouter();
   const [step, setStepState] = useState(Math.min(startStep, 6));
   const [cohort, setCohort] = useState(startCohort);
@@ -111,7 +117,7 @@ export function Wizard({ startStep, cohort: startCohort, policies, interests, ne
               <input type="checkbox" className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               I have read the privacy policy and terms and I agree.
             </label>
-            <Button variant="primary" disabled={!agreed || pending} onClick={() => run(acceptPolicies, 2)}>Continue</Button>
+            <Button variant="primary" disabled={!agreed || pending} onClick={() => (reprompt ? start(async () => { setError(null); try { const r = await acceptPolicies(); if (r.ok) router.push("/board"); else setError(r.error ?? "That did not work."); } catch { setError(SAVE_INTERRUPTED); } }) : run(acceptPolicies, 2))}>Continue</Button>
           </>
         )}
 
@@ -163,7 +169,7 @@ export function Wizard({ startStep, cohort: startCohort, policies, interests, ne
               <label className="flex items-center gap-2"><input type="radio" name="start" checked={form.start === "blank"} onChange={() => set("start", "blank")} /> No, start with an empty board</label>
               <label className="flex items-center gap-2"><input type="radio" name="start" checked={form.start === "import"} onChange={() => set("start", "import")} /> Yes, import my transcript at the end</label>
             </fieldset>
-            <Button variant="primary" disabled={!form.eighthMath || pending} onClick={() => run(() => saveCurrentBackground({ eighthMath: form.eighthMath, eighthMathGrade: form.eighthMathGrade, languageStudied: form.languageStudied, languageLevel: lang.languageLevel, start: form.start }), 4)}>Continue</Button>
+            <Button variant="primary" disabled={!form.eighthMath || pending} onClick={() => run(() => saveCurrentBackground({ eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, start: form.start }), 4)}>Continue</Button>
           </>
         )}
 
@@ -212,9 +218,9 @@ export function Wizard({ startStep, cohort: startCohort, policies, interests, ne
                 </label>
               )}
             </div>
-            <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported.<Hint label="About this information">What you enter here is deleted at the end of your first appeal cycle. See the privacy policy.</Hint></p>
+            <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported.<Hint label="About this information">The grades you enter here are deleted at the end of your first appeal cycle. Your math class, language and interests stay until you change them or delete your account. See the privacy policy.</Hint></p>
             <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={honest} onChange={(e) => setHonest(e.target.checked)} /> I&apos;m answering honestly</label>
-            <Button variant="primary" disabled={!form.eighthMath || !honest || pending} onClick={() => run(() => saveIncomingBackground({ interests: picked, eighthMath: form.eighthMath, eighthMathGrade: form.eighthMathGrade, scienceGrade: form.scienceGrade, englishGrade: form.englishGrade, historyGrade: form.historyGrade, languageStudied: form.languageStudied, languageLevel: lang.languageLevel, honest }), 4)}>Continue</Button>
+            <Button variant="primary" disabled={!form.eighthMath || !honest || pending} onClick={() => run(() => saveIncomingBackground({ interests: picked, eighthMath: form.eighthMath, eighthMathGrade: answered(form.eighthMathGrade), scienceGrade: answered(form.scienceGrade), englishGrade: answered(form.englishGrade), historyGrade: answered(form.historyGrade), languageStudied: form.languageStudied, languageLevel: lang.languageLevel, honest }), 4)}>Continue</Button>
           </>
         )}
 

@@ -13,8 +13,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ writeAudit: vi.fn() }));
 
 const fakeDb = vi.hoisted(() => {
-  const m = () => ({ findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() });
-  const db = { plan: m(), course: m(), planEntry: m(), courseAlias: m(), importRequest: m(), $transaction: vi.fn() };
+  const m = () => ({ findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() });
+  const db = { plan: m(), course: m(), planEntry: m(), courseAlias: m(), importRequest: m(), studentProfile: m(), $transaction: vi.fn() };
   db.$transaction.mockImplementation(async (cb: (tx: typeof db) => unknown) => cb(db));
   return db;
 });
@@ -44,6 +44,17 @@ beforeEach(() => {
 });
 
 describe("confirmImport", () => {
+  it("fills an empty graduation year from the transcript's Class of line, and never replaces one", async () => {
+    await actions.confirmImport({ planId: "p1", rows: [row("c1")], classOf: 2029 });
+    // The empty check is in the query, so a year the student already has is left alone.
+    expect(fakeDb.studentProfile.updateMany).toHaveBeenCalledWith({ where: { userId: (state.user as { id: string }).id, gradYear: null }, data: { gradYear: 2029 } });
+  });
+  it("ignores a Class of year by hand entry, without one, or out of range", async () => {
+    await actions.bulkAddCourses({ planId: "p1", rows: [row("c1")], classOf: 2029 });
+    await actions.confirmImport({ planId: "p1", rows: [row("c2")] });
+    expect(fakeDb.studentProfile.updateMany).not.toHaveBeenCalled();
+    expect((await actions.confirmImport({ planId: "p1", rows: [row("c3")], classOf: 1900 })).ok).toBe(false);
+  });
   it("needs a signed in user", async () => {
     state.user = null;
     await expect(actions.confirmImport({ planId: "p1", rows: [row("c1")] })).rejects.toBeInstanceOf(UnauthenticatedError);

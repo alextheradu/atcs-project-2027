@@ -65,8 +65,24 @@ describe("timeline", () => {
       state.user = make(role, ["MATH"]);
       await expect(admin.createTimelineEvent(ev())).rejects.toBeInstanceOf(ForbiddenError);
       await expect(admin.deleteTimelineEvent("t1")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(admin.updateTimelineEvent("t1", ev())).rejects.toBeInstanceOf(ForbiddenError);
     }
     expect(fakeDb.timelineEvent.create).not.toHaveBeenCalled();
+    expect(fakeDb.timelineEvent.update).not.toHaveBeenCalled();
+  });
+  it("edits a date in place, keeping its id, and audits before and after", async () => {
+    fakeDb.timelineEvent.findUnique.mockResolvedValue({ id: "t1", kind: "APPEAL_WINDOW", audience: "INCOMING", label: "Spring", schoolYear: "2027-28", opensAt: new Date("2028-02-01T00:00:00Z"), closesAt: null });
+    expect((await admin.updateTimelineEvent("t1", ev({ label: "Spring window", closesAt: "2028-03-15T23:59:59Z" }))).ok).toBe(true);
+    expect(fakeDb.timelineEvent.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "t1" }, data: expect.objectContaining({ label: "Spring window" }) }));
+    expect(fakeDb.timelineEvent.delete).not.toHaveBeenCalled();
+    expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "timeline.updated", before: expect.objectContaining({ label: "Spring" }), after: expect.objectContaining({ label: "Spring window" }) }), expect.anything());
+  });
+  it("rejects a bad edit and a missing date", async () => {
+    fakeDb.timelineEvent.findUnique.mockResolvedValue(null);
+    expect((await admin.updateTimelineEvent("t1", ev())).ok).toBe(false);
+    expect((await admin.updateTimelineEvent("t1", ev({ closesAt: "2027-01-01T00:00:00Z" }))).ok).toBe(false);
+    expect((await admin.updateTimelineEvent({ bad: 1 }, ev())).ok).toBe(false);
+    expect(fakeDb.timelineEvent.update).not.toHaveBeenCalled();
   });
   it("creates and audits, and rejects bad dates", async () => {
     expect((await admin.createTimelineEvent(ev())).ok).toBe(true);

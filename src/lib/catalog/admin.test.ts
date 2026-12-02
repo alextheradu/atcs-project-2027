@@ -252,10 +252,12 @@ describe("importCatalogCsv", () => {
 
   it("imports valid rows", async () => {
     fakeDb.course.findUnique.mockResolvedValue(null);
-    fakeDb.course.create.mockResolvedValue({ id: "n" });
+    fakeDb.course.create.mockResolvedValue({ ...existing, id: "n", slug: "csv-course", name: "CSV Course" });
     const r = await catalog.importCatalogCsv(`${header}\r\n${goodRow}\r\n`);
     expect(r).toMatchObject({ ok: true, data: { created: 1, updated: 0 } });
     expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "catalog.csv_import" }), expect.anything());
+    // Each new course is on the record by itself, not only in the totals.
+    expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "course.created", entityId: "n", after: expect.objectContaining({ slug: "csv-course" }) }), expect.anything());
   });
   it("is all or nothing when any row is invalid", async () => {
     const r = await catalog.importCatalogCsv(`${header}\r\n${goodRow}\r\n${badRow}\r\n`);
@@ -265,9 +267,21 @@ describe("importCatalogCsv", () => {
     expect(fakeDb.$transaction).not.toHaveBeenCalled();
   });
   it("updates an existing slug", async () => {
-    fakeDb.course.findUnique.mockResolvedValue({ id: "c1" });
+    fakeDb.course.findUnique.mockResolvedValue({ ...existing, slug: "csv-course" });
+    fakeDb.course.update.mockResolvedValue({ ...existing, slug: "csv-course", name: "CSV Course" });
     const r = await catalog.importCatalogCsv(`${header}\r\n${goodRow}\r\n`);
     expect(r).toMatchObject({ ok: true, data: { created: 0, updated: 1 } });
+    expect(writeAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "course.updated", entityId: "c1", before: expect.objectContaining({ name: "Old" }), after: expect.objectContaining({ name: "CSV Course" }) }),
+      expect.anything(),
+    );
+  });
+  it("writes no per-course audit row when a row changes nothing", async () => {
+    fakeDb.course.findUnique.mockResolvedValue({ ...existing, slug: "csv-course" });
+    fakeDb.course.update.mockResolvedValue({ ...existing, slug: "csv-course" });
+    await catalog.importCatalogCsv(`${header}\r\n${goodRow}\r\n`);
+    expect(writeAudit).not.toHaveBeenCalledWith(expect.objectContaining({ action: "course.updated" }), expect.anything());
+    expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "catalog.csv_import", after: { created: 0, updated: 1, changed: 0 } }), expect.anything());
   });
   it("rejects duplicate slugs, oversized files, and non-strings", async () => {
     expect((await catalog.importCatalogCsv(`${header}\r\n${goodRow}\r\n${goodRow}\r\n`)).ok).toBe(false);

@@ -25,8 +25,8 @@ const refresh = () => {
 
 const LAST_ADMIN = "You are the only admin. Make someone else an admin before deleting this account.";
 
-/** True when deleting this user would leave the app with no admin. */
-export async function isLastAdmin(userId: string): Promise<boolean> {
+/** True when deleting this user would leave the app with no admin. Not exported: an export here would be a callable server action with no role check. */
+async function isLastAdmin(userId: string): Promise<boolean> {
   const u = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (u?.role !== "ADMIN") return false;
   return (await db.user.count({ where: { role: "ADMIN", id: { not: userId } } })) === 0;

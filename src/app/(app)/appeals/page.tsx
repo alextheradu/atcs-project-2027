@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page";
+import { HINTS } from "@/lib/learn/content";
 import { requirePageRole } from "@/lib/auth/page";
 import { STUDENT_WORKSPACE_ROLES } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
@@ -19,7 +20,7 @@ export default async function Appeals() {
   });
   return (
     <div>
-      <PageHeader title="Placement reviews" hint="Ask a department supervisor to place you in a course you do not automatically qualify for. The supervisor decides." />
+      <PageHeader title="Placement reviews" hint={HINTS.appeals} />
       {appeals.length === 0 ? (
         <EmptyState title="No requests yet" description="Open a class you want and choose Ask for a placement review." action={<Link className="btn btn-sm" href="/courses">Browse classes</Link>} />
       ) : (

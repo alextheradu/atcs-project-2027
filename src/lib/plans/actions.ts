@@ -6,7 +6,7 @@ import { TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
 import { db } from "@/lib/db";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
 import {
-  MAX_ENTRIES_PER_PLAN, MAX_PLANS, addEntrySchema, id, isEditable, moveEntrySchema, nextPlanName, planName,
+  MAX_ENTRIES_PER_PLAN, MAX_PLANS, addEntriesSchema, addEntrySchema, id, isEditable, moveEntrySchema, nextPlanName, planName,
   teacherAssistantCreditsSchema, updateEntrySchema,
 } from "./schemas";
 
@@ -169,6 +169,48 @@ export async function addEntry(input: unknown): Promise<ActionResult<{ id: strin
   } catch (e) {
     // Two quick clicks can race past the check above; the unique index is the real guard.
     if ((e as { code?: string }).code === "P2002") return fail(`${course.name} is already in this plan.`);
+    throw e;
+  }
+}
+
+/** "Fill this year": every suggested class for one grade in one transaction. Nothing is added unless all of them can be. */
+export async function addEntries(input: unknown): Promise<ActionResult<{ ids: string[] }>> {
+  const user = await requireRole(...PLAN_ROLES);
+  const p = addEntriesSchema.safeParse(input);
+  if (!p.success) return fail("Pick classes and a grade from 9 to 12.");
+  const { planId, gradeLevel, courseIds } = p.data;
+
+  const plan = await ownedPlan(planId, user.id);
+  if (!plan) return fail(NOT_FOUND);
+  if (!isEditable(plan.status)) return fail(READ_ONLY);
+
+  const courses = await db.course.findMany({ where: { id: { in: courseIds } } });
+  if (courses.length !== courseIds.length || courses.some((c) => c.archived || !c.plannable)) return fail("One of those classes is not available.");
+  const existing = await db.planEntry.findMany({ where: { planId }, select: { courseId: true } });
+  const dupe = courses.find((c) => existing.some((e) => e.courseId === c.id));
+  if (dupe) return fail(`${dupe.name} is already in this plan.`);
+  if (existing.length + courseIds.length > MAX_ENTRIES_PER_PLAN) return fail(`A plan can hold up to ${MAX_ENTRIES_PER_PLAN} courses.`);
+
+  try {
+    const approved = await db.appeal.findMany({ where: { studentId: user.id, targetCourseId: { in: courseIds }, status: "APPROVED" }, select: { id: true, targetCourseId: true } });
+    const ids = await db.$transaction(async (tx) => {
+      const made: string[] = [];
+      // In the order asked for, so the Board lists them the way the suggestions did.
+      for (const courseId of courseIds) {
+        const course = courses.find((c) => c.id === courseId)!;
+        const entry = await tx.planEntry.create({
+          data: { planId, courseId, gradeLevel, credits: course.credits, status: "PLANNED", source: "MANUAL", overrideAppealId: approved.find((a) => a.targetCourseId === courseId)?.id ?? null },
+          select: { id: true },
+        });
+        made.push(entry.id);
+      }
+      await tx.plan.update({ where: { id: planId }, data: { updatedAt: new Date() } });
+      return made;
+    });
+    refresh(planId);
+    return { ok: true, data: { ids } };
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return fail("One of those classes is already in this plan.");
     throw e;
   }
 }

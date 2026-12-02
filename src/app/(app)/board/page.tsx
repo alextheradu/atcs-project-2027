@@ -3,7 +3,7 @@ export const instant = false;
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Board } from "@/components/board/board";
-import { StudentNotes, UnreadNotes } from "@/components/board/notes";
+import { StarterNote, StudentNotes, UnreadNotes } from "@/components/board/notes";
 import { StartBoard } from "@/components/board/start-board";
 import { SpecialCases } from "@/components/board/special-cases";
 import { ReviewPanel } from "@/components/plan-review/review-panel";
@@ -15,6 +15,8 @@ import { loadGuidance } from "@/lib/guidance/load";
 import { homeFor } from "@/lib/nav";
 import { loadComments } from "@/lib/plan-review/load";
 import { boardPlanId, loadOwnedPlan, loadPickerCourses } from "@/lib/plans/load";
+import { parsePlanPrefs } from "@/lib/recommend";
+import { loadWorkload } from "@/lib/recommend/load";
 import { getGraduationConfig } from "@/lib/requirements/config";
 import { cn } from "@/lib/utils";
 
@@ -41,12 +43,21 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const user = await requirePageUser();
   if (!canUseStudentWorkspace(user.role)) redirect(homeFor(user.role));
   const { tour, view } = await searchParams;
+  // Notes are the only in-app place for notifications, so every Board view shows them, not only a filled plan.
+  const notes = (
+    <ul className="mb-6 space-y-1.5 text-[14px] empty:hidden">
+      <UnreadNotes userId={user.id} />
+      <StudentNotes userId={user.id} role={user.role} />
+      <StarterNote userId={user.id} />
+    </ul>
+  );
 
   if (view === "special-cases") {
     return (
       <div>
         <h1 className="mb-4 text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">My board</h1>
         <BoardTabs specialCases />
+        {notes}
         <SpecialCases studentName={user.name} />
       </div>
     );
@@ -60,6 +71,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       <div>
         <h1 className="mb-4 text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">My board</h1>
         <BoardTabs />
+        {notes}
         <EmptyState
           title="Your board is empty"
           description="Start one to see what you need to graduate."
@@ -69,14 +81,25 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const [courses, interests, config, profile, guidanceConfig, comments] = await Promise.all([
+  const [courses, interests, config, profile, guidanceConfig, comments, workload, commented] = await Promise.all([
     loadPickerCourses(),
     db.interestTag.findMany({ orderBy: { label: "asc" }, select: { slug: true, label: true } }),
     getGraduationConfig(),
-    db.studentProfile.findUnique({ where: { userId: user.id }, select: { eighthMath: true, eighthMathGrade: true, intendedMajor: true, currentGrade: true } }),
+    db.studentProfile.findUnique({
+      where: { userId: user.id },
+      select: {
+        eighthMath: true, eighthMathGrade: true, intendedMajor: true, currentGrade: true, planPrefs: true, scienceGrade: true, englishGrade: true,
+        historyGrade: true, languageStudied: true, languageLevel: true, interests: { select: { slug: true } },
+      },
+    }),
     loadGuidance(),
     loadComments(data.plan.id),
+    loadWorkload(),
+    db.planComment.findMany({ where: { planId: data.plan.id, entryId: { not: null } }, select: { entryId: true }, distinct: ["entryId"] }),
   ]);
+  const mine = profile?.interests.map((i) => i.slug) ?? [];
+  const LANGS = ["chinese", "french", "italian", "spanish"] as const;
+  const studied = LANGS.find((l) => l === profile?.languageStudied) ?? null;
   const { plan, entries } = data;
 
   return (
@@ -89,7 +112,20 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         interests={interests}
         rules={config.rules}
         settings={config.settings}
-        prior={profile ?? {}}
+        prior={{ eighthMath: profile?.eighthMath ?? null, eighthMathGrade: profile?.eighthMathGrade ?? null }}
+        suggest={{
+          prefs: parsePlanPrefs(profile?.planPrefs),
+          answered: profile?.planPrefs != null,
+          interests: mine,
+          language: studied,
+          starter: profile ? {
+            interests: mine, eighthMath: profile.eighthMath, mathGrade: profile.eighthMathGrade, scienceGrade: profile.scienceGrade, englishGrade: profile.englishGrade,
+            historyGrade: profile.historyGrade, language: studied && profile.languageLevel ? { name: studied, level: profile.languageLevel } : null,
+          } : null,
+          workload,
+          canSave: !!profile,
+        }}
+        commented={commented.flatMap((c) => (c.entryId ? [c.entryId] : []))}
         currentGrade={profile?.currentGrade ?? null}
         navigation={<BoardTabs />}
         guidance={{ config: guidanceConfig, intendedMajor: profile?.intendedMajor ?? null }}
@@ -99,6 +135,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           <>
             <UnreadNotes userId={user.id} />
             <StudentNotes userId={user.id} role={user.role} />
+            <StarterNote userId={user.id} />
           </>
         }
       />

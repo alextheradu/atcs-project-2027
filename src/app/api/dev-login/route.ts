@@ -7,7 +7,7 @@ import { SESSION_MAX_AGE_SECONDS, TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-sess
 
 const ROLES: Role[] = ["STUDENT", "INCOMING", "COUNSELOR", "SUPERVISOR", "ADMIN"];
 
-/** GET /api/dev-login?email=a@pascack.org&role=COUNSELOR&dept=MATH,SCIENCE */
+/** GET /api/dev-login?email=a@pascack.org&role=COUNSELOR&dept=MATH,SCIENCE (students: &grade=10 adds a profile) */
 export async function GET(req: NextRequest) {
   if (!isDevAuthEnabled(process.env)) return new NextResponse(null, { status: 404 });
 
@@ -35,6 +35,11 @@ export async function GET(req: NextRequest) {
     const docs = await db.policyDocument.findMany({ orderBy: { version: "desc" } });
     const latest = [...new Map(docs.map((d) => [d.kind, d])).values()];
     await db.policyAcceptance.createMany({ data: latest.map((d) => ({ userId: user.id, documentId: d.id })), skipDuplicates: true });
+  }
+  // grade=10 gives the account a student profile in that grade, so pages that need one can be checked without onboarding.
+  const grade = Number(q.get("grade"));
+  if ([9, 10, 11, 12].includes(grade)) {
+    await db.studentProfile.upsert({ where: { userId: user.id }, create: { userId: user.id, cohort: "CURRENT", currentGrade: grade }, update: { currentGrade: grade } });
   }
   const sessionToken = randomBytes(32).toString("hex");
   await db.session.create({

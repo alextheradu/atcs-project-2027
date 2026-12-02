@@ -52,6 +52,15 @@ describe("offTrackReasons", () => {
       "A year is under the credit minimum",
     ]);
   });
+  it("lists a plan that meets every subject but is short on total credits", () => {
+    expect(offTrackReasons({ complete: false, missing: 5, missingList: [], warnings: [] })).toEqual(["Total credits: 5 short"]);
+  });
+  it("does not repeat the total when a subject already explains it", () => {
+    expect(offTrackReasons({ complete: false, missing: 5, missingList: [{ label: "Math", missing: 5 }], warnings: [] })).toEqual(["Math: 5 credits short"]);
+  });
+  it("adds the total when the subjects explain only part of it", () => {
+    expect(offTrackReasons({ complete: false, missing: 12.5, missingList: [{ label: "Math", missing: 5 }], warnings: [] })).toEqual(["Math: 5 credits short", "Total credits: 12.5 short"]);
+  });
   it("is empty for a plan that covers everything", () => {
     expect(offTrackReasons({ complete: true, missing: 0, missingList: [], warnings: [] })).toEqual([]);
   });

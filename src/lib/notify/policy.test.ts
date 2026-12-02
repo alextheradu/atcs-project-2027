@@ -68,5 +68,8 @@ describe("kindsFor", () => {
     expect(kindsFor("COUNSELOR")).toContain("PLAN_SUBMITTED");
     expect(kindsFor("COUNSELOR")).not.toContain("APPEAL_DECIDED");
     expect(kindsFor("INCOMING")).toEqual(kindsFor("STUDENT"));
+    // Admins plan as students too, so they get both sets.
+    expect(kindsFor("ADMIN")).toContain("APPEAL_DECIDED");
+    expect(kindsFor("ADMIN")).toContain("PLAN_SUBMITTED");
   });
 });

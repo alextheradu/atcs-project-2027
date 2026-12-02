@@ -40,7 +40,7 @@ const SECTIONS: Record<ExportKey, Builder> = {
       where: { userId },
       select: {
         cohort: true, gradYear: true, currentGrade: true, intendedMajor: true, eighthMath: true, eighthMathGrade: true, scienceGrade: true, englishGrade: true,
-        historyGrade: true, languageStudied: true, languageLevel: true, selfReported: true, honestyConfirmedAt: true, snapshotExpiresAt: true, createdAt: true, updatedAt: true,
+        historyGrade: true, languageStudied: true, languageLevel: true, selfReported: true, honestyConfirmedAt: true, snapshotExpiresAt: true, planPrefs: true, createdAt: true, updatedAt: true,
         interests: { select: { slug: true, label: true } },
       },
     }),

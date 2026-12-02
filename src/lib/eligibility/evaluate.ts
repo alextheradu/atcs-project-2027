@@ -220,7 +220,10 @@ export function evaluate(rules: Rule | null | undefined, ctx: EvalContext): Eval
   const notes = explain(tree, (l) => l.state === "manual").map((l) => l.message);
   const missing = explain(tree, (l) => l.state === "missing").map((l) => l.message);
 
-  if (ctx.approvedAppeal && (tree.state === "unmetAppealable" || tree.state === "unmetLocked")) {
+  // A supervisor's approval settles everything short of "met": a miss, a grade that needs confirming, and
+  // the requirements only a person can check (recommendation, placement exam). Students may ask for a review
+  // in all of those cases, so all of them must read as approved afterwards.
+  if (ctx.approvedAppeal && tree.state !== "met") {
     return { status: "ELIGIBLE", tree, leaves, unmet, viaAppeal: true, summary: "Approved through a placement review.", notes: [], missing: [] };
   }
 

@@ -38,6 +38,7 @@ export default async function Onboarding() {
         <SessionGuard sessionId={session.id} />
         <Wizard
         startStep={profile ? Math.max(startStep, 0) : 0}
+        reprompt={!!row?.onboardedAt && !!profile && user.role !== "ADMIN"}
         cohort={profile?.cohort ?? null}
         needsAgeBox
         interests={interests}

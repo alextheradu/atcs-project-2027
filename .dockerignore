@@ -14,3 +14,9 @@ Dockerfile
 .dockerignore
 src/generated
 scripts/dokploy
+backups
+fixtures
+refs
+.superpowers
+CLAUDE-SECURITY-*
+.playwright-mcp

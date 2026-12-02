@@ -1,6 +1,6 @@
 # 15 Class suggestions and quick remove
 
-Design agreed with the owner on 2026-11-24. Status: design, not built.
+Design agreed with the owner on 2026-11-24. Status: built on 2026-12-01. What was built differently is listed under "As built" at the end.
 
 ## Why
 
@@ -159,3 +159,21 @@ Each has an authorization test: wrong role, someone else's plan or profile, subm
 - Visual treatment of suggestion tiles and the quick remove button, within the design system and `/styleguide`.
 - Whether the engine runs in one `useMemo` on the Board or is split per year, as long as it stays pure and fast for 226 courses.
 - Browser tests: at least adding a suggestion, "Fill this year", changing a subject preference, and quick remove with Undo.
+
+## As built (2026-12-01)
+
+The owner asked on 2026-12-01 for an optional questionnaire and a much more obvious way to reach suggestions. Those two change the UI section above.
+
+- **A loud entry point.** The Board has one banner under the tabs: how many classes are suggested and a primary "See suggestions" button. "Add a class" is no longer the primary button when suggestions are on. This replaces "one entry point in the tabs area or the legend".
+- **Questions sheet.** The first time, "See suggestions" opens four optional questions on one screen: interests, free time per year ahead, level per subject ("From my classes", Keep, Push, Lighter) and classes you want. "Skip for now" goes straight to suggestions. "Change my answers" reopens it. It is saved by one action, `saveAnswers`, so there is no separate `saveInterests`.
+- **One panel, two views.** The suggestion sheet and the full list are the same component (`src/components/board/suggest-panel.tsx`): opened from a box it shows that subject and year with the level control; opened from the banner it shows every year ahead.
+- **Tiles.** A suggestion in a required spot reads "Suggested", one in a box with no spot reads "Idea" and is dimmer. At most 3 elective ideas per year show on the Board.
+- **Math in 9th grade** follows the 8th grade class on the chart (p. 36), not the starter plan, because the starter plan's College prep Geometry is not on the Algebra I chart and the chain to 10th grade would stop. English, science, social studies and language still use the starter plan.
+- **Classes off the maps**: only AP Capstone Seminar, AP Language, AP Literature, American Studies and Honors American Studies are in the table (`EXTRAS`). 12th grade AP sciences, Applied Physics and Engineering and Advanced Topics in Calculus are not; they can still come up as interest matches or wanted classes.
+- **A class that covers two subjects** (American Studies) is listed as an option and never marked automatically.
+- **Core spots with no map to follow** (math with no 8th grade answer, a language not chosen yet) keep the plain "Pick a class" spot, and the panel says what is missing. They do not fall through to electives.
+- **Wanted classes that fit no year** are listed in the panel with the reason, instead of dropping out.
+- **Quick remove with comments** opens the class sheet, whose Remove already asks first. A planned class with hand-changed credits has no quick remove, since Undo could not bring the credits back.
+- **Default workload**: College prep 0, Enhanced 0.5, Honors 1, AP 1.5, AP Calculus BC 2. Budgets: Lots 6, Some 4, Not much 2. Stored in tenths.
+- **`setWanted`** is the action behind "I want to take this".
+- **No current year suggestions.** Only years after the current grade, as designed. A student with no grade in their profile is treated as not started, so every year is ahead.
