@@ -71,7 +71,7 @@ describe("catalog seed integrity", () => {
     expect(get("career-exploration-internship").credits).toBe(15);
   });
   it("middle school pseudo-courses are not plannable", () => {
-    for (const slug of ["math-8", "algebra-i-8th-grade", "pre-algebra-8th-grade"]) {
+    for (const slug of ["math-8", "algebra-i-8th-grade", "pre-algebra-8th-grade", "geometry-8th-grade"]) {
       const c = get(slug);
       expect(c.level).toBe("MIDDLE_SCHOOL");
       expect(c.plannable).toBe(false);

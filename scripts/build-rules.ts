@@ -148,7 +148,10 @@ rule("discrete-math", 34, done(["algebra-ii-with-trigonometry"]));
 
 // ---------- Computer science (p35-36) ----------
 rule("introduction-to-computer-science-and-app-development", 35, coOrPre(["geometry", "geometry-enhanced"]));
+// 9th graders can take Honors Computer Science by placement (owner, 2026-12-03). The PDF prints grades 10 to 12
+// and names no test or cutoff for 9th grade, so that part is a person's call.
 rule("honors-computer-science", 35, all(
+  any({ type: "gradeLevel", in: [10, 11, 12] }, manual("9th grade is by placement. Ask the computer science teacher or supervisor")),
   any(
     all(coOrPre(["honors-algebra-ii-with-trigonometry", "algebra-ii-with-trigonometry-enhanced"]), manual("A high level of interest in programming")),
     coOrPre(["introduction-to-computer-science-and-app-development"]),

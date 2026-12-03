@@ -1,10 +1,12 @@
 import { db } from "@/lib/db";
 import type { PickerCourse } from "@/lib/catalog/filter";
-import { parseRule, type Rule } from "@/lib/eligibility";
+import { parseRule, rulesFor, type Rule } from "@/lib/eligibility";
 import type { RequirementKind } from "@/lib/requirements";
 import type { EntryView } from "./view";
 
 function present(plan: NonNullable<Awaited<ReturnType<typeof findPlan>>>) {
+  // The owner's graduating class picks the rule set when a class's requirements have changed.
+  const gradYear = plan.owner.profile?.gradYear ?? null;
   const entries: EntryView[] = plan.entries.map((e) => ({
     id: e.id,
     courseId: e.courseId,
@@ -20,17 +22,21 @@ function present(plan: NonNullable<Awaited<ReturnType<typeof findPlan>>>) {
     courseCredits: Number(e.course.credits),
     gradesOffered: e.course.gradesOffered,
     tags: e.course.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional })),
-    rules: parseRule(e.course.rules),
+    rules: parseRule(rulesFor(e.course, gradYear)),
     prereqText: e.course.prereqText,
     approvedAppeal: e.overrideAppealId !== null,
+    specialCase: e.specialCase,
   }));
-  return { plan: { id: plan.id, name: plan.name, isPrimary: plan.isPrimary, status: plan.status, ownerId: plan.ownerId }, entries };
+  return { plan: { id: plan.id, name: plan.name, isPrimary: plan.isPrimary, status: plan.status, ownerId: plan.ownerId, gradYear }, entries };
 }
 
 const findPlan = (where: { id: string; ownerId?: string }) =>
   db.plan.findFirst({
     where,
-    include: { entries: { include: { course: { include: { requirements: true } } }, orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }] } },
+    include: {
+      owner: { select: { profile: { select: { gradYear: true } } } },
+      entries: { include: { course: { include: { requirements: true } } }, orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }] },
+    },
   });
 
 /** The owner's plan with its entries, or null. Ownership is part of the query. */
@@ -45,8 +51,11 @@ export async function loadPlanForReview(planId: string) {
   return plan ? present(plan) : null;
 }
 
-/** Everything the add-course panel can search, as a slim list. */
-export async function loadPickerCourses(): Promise<(PickerCourse & { tags: { kind: RequirementKind; credits: number; provisional: boolean }[]; courseCredits: number; rules: Rule | null; prereqText: string | null })[]> {
+/**
+ * Everything the add-course panel can search, as a slim list. `gradYear` is the plan owner's graduating class,
+ * so each class carries the requirements that apply to that student.
+ */
+export async function loadPickerCourses(gradYear: number | null = null): Promise<(PickerCourse & { tags: { kind: RequirementKind; credits: number; provisional: boolean }[]; courseCredits: number; rules: Rule | null; prereqText: string | null })[]> {
   const rows = await db.course.findMany({
     where: { archived: false, plannable: true },
     orderBy: { name: "asc" },
@@ -64,7 +73,7 @@ export async function loadPickerCourses(): Promise<(PickerCourse & { tags: { kin
     gradesOffered: c.gradesOffered,
     interests: c.interests.map((i) => i.slug),
     tags: c.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional })),
-    rules: parseRule(c.rules),
+    rules: parseRule(rulesFor(c, gradYear)),
     prereqText: c.prereqText,
   }));
 }

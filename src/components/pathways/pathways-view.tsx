@@ -67,6 +67,8 @@ export async function PathwaysView({ userId, student, query }: { userId: string;
   const classes = await loadMapClasses(mapSlugs(full));
   const map = pruneMap(full, new Set(Object.keys(classes)));
   const status: Record<string, MapStatus> = me?.status ?? {};
+  const grades = map.rules.filter((r) => r.about);
+  const others = map.rules.filter((r) => !r.about);
   const compact = layoutMap(map, COMPACT);
   // On phones the map opens on the student's own year instead of the first column.
   const col = gradeColumn(map.columns, me?.grade ?? null);
@@ -123,11 +125,27 @@ export async function PathwaysView({ userId, student, query }: { userId: string;
           </ul>
         </section>
 
-        {/* The written rules stay folded: the map is the answer, these are the fine print. */}
-        <section className="lg:-mt-3">
-          <Fold title={`Moving levels in ${SUBJECT_LABEL[picked.subject].toLowerCase()}`} count={map.rules.length}>
+        {/* The grades stay in view. The other written rules stay folded: the map is the answer, these are the fine print. */}
+        <section className="space-y-8">
+          {grades.length > 0 && (
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h2 className="eyebrow">Grades you need</h2>
+                <Hint label="About these grades">A grade gets you considered. The school still decides placement, often with a teacher recommendation.</Hint>
+              </div>
+              <ul className="mt-5 flex max-w-[68ch] flex-col gap-0.5">
+                {grades.map((r) => (
+                  <li key={r.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
+                    <span className="block text-[13px] text-muted">{r.about === "stay" ? "To stay at your level" : "To move up a level"}</span>
+                    {r.text} <span className="num whitespace-nowrap text-[13px] text-muted">p. {r.page}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <Fold title={`${grades.length > 0 ? "More about" : "Moving"} levels in ${SUBJECT_LABEL[picked.subject].toLowerCase()}`} count={others.length}>
             <ul className="flex max-w-[68ch] flex-col gap-0.5">
-              {map.rules.map((r) => (
+              {others.map((r) => (
                 <li key={r.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
                   {r.text} <span className="num whitespace-nowrap text-[13px] text-muted">p. {r.page}</span>
                 </li>

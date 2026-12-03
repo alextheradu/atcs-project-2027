@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TEACHER_ASSISTANT_LENGTHS } from "@/lib/catalog/teacher-assistant";
+import { SPECIAL_CASES } from "@/lib/plan-warnings";
 
 export const MAX_PLANS = 10;
 export const MAX_ENTRIES_PER_PLAN = 60;
@@ -26,6 +27,8 @@ export const updateEntrySchema = z.object({
   status: z.enum(ENTRY_STATUSES).optional(),
   grade: z.enum(LETTER_GRADES).nullable().optional(),
   credits: z.number().min(0).max(30).multipleOf(0.5).optional(),
+  /** null clears it: the class is taken in school in the usual way. */
+  specialCase: z.enum(SPECIAL_CASES).nullable().optional(),
 });
 
 /** Plans a student can still change. Submitted and approved plans are read-only. */

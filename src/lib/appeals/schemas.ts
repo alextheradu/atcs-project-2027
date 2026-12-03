@@ -30,7 +30,7 @@ export const questionSchema = z.object({
 });
 
 export const timelineSchema = z.object({
-  kind: z.enum(["GRADES_DUE", "COURSE_SELECTION", "APPEAL_WINDOW", "APPEAL_DECISIONS", "OTHER"]),
+  kind: z.enum(["GRADES_DUE", "COURSE_SELECTION", "APPEAL_WINDOW", "APPEAL_DECISIONS", "PLACEMENT_TEST", "OTHER"]),
   audience: z.enum(["CURRENT", "INCOMING", "ALL"]),
   label: z.string().trim().min(2).max(120),
   schoolYear: z.string().regex(/^\d{4}-\d{2}$/, "Use a school year like 2027-28."),

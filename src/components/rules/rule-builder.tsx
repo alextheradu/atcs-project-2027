@@ -216,7 +216,18 @@ function Node({ rule, path, root, setRoot, options }: { rule: Rule; path: Path; 
   );
 }
 
-export function RuleBuilder({ courseId, initial, options }: { courseId: string; initial: Rule | null; options: CourseOption[] }) {
+interface Earlier {
+  /** The last graduating class still on the earlier rule, or null when none is kept. */
+  through: number | null;
+  /** The earlier rule in words, when one is kept. */
+  reads: string | null;
+  /** The graduating classes in school now, oldest first, for the cutoff choice. */
+  years: number[];
+}
+
+export function RuleBuilder({ courseId, initial, options, earlier }: { courseId: string; initial: Rule | null; options: CourseOption[]; earlier: Earlier }) {
+  const [keep, setKeep] = useState(earlier.through !== null);
+  const [through, setThrough] = useState(earlier.through ?? earlier.years[earlier.years.length - 1]);
   const [root, setRoot, draft] = useDraftState<Rule>(`rules:${courseId}`, asGroup(initial));
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -231,7 +242,7 @@ export function RuleBuilder({ courseId, initial, options }: { courseId: string; 
     setSaved(null);
     start(async () => {
       try {
-        const r = await saveCourseRules({ courseId, rules: clean });
+        const r = await saveCourseRules({ courseId, rules: clean, keepEarlierThrough: keep ? through : earlier.through !== null ? null : undefined });
         if (r.ok) { draft.commit(root); setSaved(clean ? "Saved." : "Rules cleared. The catalog text is now only a note."); }
         else setError(r.error);
       } catch { setError(SAVE_INTERRUPTED); }
@@ -257,6 +268,33 @@ export function RuleBuilder({ courseId, initial, options }: { courseId: string; 
       )}
       {error && <p role="alert" className="text-[13px] text-red">{error}</p>}
       {saved && <p role="status" className="text-[13px] text-green">{saved}</p>}
+
+      <div className="soft space-y-2 p-4">
+        <div className="flex items-center gap-1.5">
+          <h2 className="eyebrow">When requirements change</h2>
+          <Hint label="About requirement changes">
+            Students who planned under the old requirements can keep them. The class stays one class: do not make a copy for the new version.
+            Pick the last graduating class that keeps the old rule. Everyone after that gets the rule you save here.
+          </Hint>
+        </div>
+        <label className="flex items-start gap-2 text-[14px]">
+          <input type="checkbox" className="mt-0.5" checked={keep} onChange={(e) => { setKeep(e.target.checked); setSaved(null); }} />
+          <span>{earlier.through !== null ? "An earlier rule is kept for older students" : "Keep the rule I am replacing for students already in high school"}</span>
+        </label>
+        {keep && (
+          <label className="flex flex-wrap items-center gap-2 text-[14px]">
+            <span className="text-muted">Keep it through the class of</span>
+            <select className="input !w-auto" value={through} onChange={(e) => { setThrough(Number(e.target.value)); setSaved(null); }}>
+              {[...new Set([...earlier.years, through])].sort().map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </label>
+        )}
+        {earlier.through !== null && (
+          <p className="max-w-[65ch] text-[13px] leading-relaxed text-muted">
+            Earlier rule: {earlier.reads ?? "no requirement"}.{!keep && " Saving now drops it, and everyone moves to the rule above."}
+          </p>
+        )}
+      </div>
 
       <div className="flex gap-2">
         <Button variant="primary" disabled={pending || issues.length > 0} onClick={save}>{pending ? "Saving" : "Save rules"}</Button>

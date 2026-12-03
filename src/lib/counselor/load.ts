@@ -23,7 +23,7 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
       select: {
         id: true, name: true, status: true,
         owner: { select: { name: true, email: true, profile: { select: { gradYear: true } } } },
-        entries: { select: { id: true, gradeLevel: true, status: true, grade: true, credits: true, course: { select: { name: true, credits: true, gradesOffered: true, requirements: { select: { kind: true, credits: true, provisional: true } } } } } },
+        entries: { select: { id: true, gradeLevel: true, status: true, grade: true, credits: true, specialCase: true, course: { select: { name: true, credits: true, gradesOffered: true, requirements: { select: { kind: true, credits: true, provisional: true } } } } } },
       },
     }),
     db.planEntry.findMany({
@@ -43,7 +43,7 @@ export async function loadCounselor(opts: { gradYear?: number; sort: DemandSort 
         tags: e.course.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional })),
       }));
       const summary = summarize(tracked, config.rules, config.settings);
-      const warnings = computeWarnings(p.entries.map((e) => ({ id: e.id, name: e.course.name, gradeLevel: e.gradeLevel, credits: Number(e.credits), gradesOffered: e.course.gradesOffered })), config.settings);
+      const warnings = computeWarnings(p.entries.map((e) => ({ id: e.id, name: e.course.name, gradeLevel: e.gradeLevel, credits: Number(e.credits), gradesOffered: e.course.gradesOffered, specialCase: e.specialCase })), config.settings);
       const reasons = offTrackReasons({ complete: summary.complete, missing: summary.missing, missingList: summary.missingList, warnings });
       return { planId: p.id, planName: p.name, student: p.owner.name ?? p.owner.email, gradYear: p.owner.profile?.gradYear ?? null, total: summary.total, required: summary.totalRequired, reasons };
     })

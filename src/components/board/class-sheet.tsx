@@ -14,7 +14,7 @@ import { ROWS, rowFor } from "@/lib/board";
 import { TEACHER_ASSISTANT_LENGTHS, TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
 import { formatCredits } from "@/lib/credits";
 import { waysIn, type EvalResult } from "@/lib/eligibility";
-import { describeWarning, type PlanWarning } from "@/lib/plan-warnings";
+import { SPECIAL_CASES, describeWarning, type PlanWarning, type SpecialCase } from "@/lib/plan-warnings";
 import { ENTRY_STATUSES } from "@/lib/plans/schemas";
 import { GRADE_OPTIONS, STATUS_LABEL, type EntryView } from "@/lib/plans/view";
 import { cn } from "@/lib/utils";
@@ -93,6 +93,13 @@ function CreditsField({ entry, disabled, onSave }: { entry: EntryView; disabled:
     </div>
   );
 }
+
+/** How the class is taken. The long form of the tile's short label. */
+const HOW_LABEL: Record<SpecialCase, (grade: number) => string> = {
+  SUMMER: (g) => `Over the summer after ${g}th grade`,
+  OUTSIDE: () => "Outside school, during the year",
+  OTHER: () => "Another special case",
+};
 
 const SHEET_DOT: Record<string, string> = { eligible: "bg-green", warning: "bg-yellow", appeal: "bg-orange", locked: "bg-red" };
 
@@ -245,6 +252,20 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
                     {GRADE_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                   </select>
                 </label>}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="flex items-center gap-1.5">
+                    <label htmlFor={`how-${e.id}`} className="text-sm text-muted">How you take it</label>
+                    <Hint label="About special cases">
+                      For a class off the usual path: over the summer, at another school or online, or in a year it is not normally offered.
+                      It stops the schedule warnings for this class and lets a summer class count before the next grade.
+                      Nothing here is checked, so confirm with your counselor that the school accepts it. Grades from outside summer courses do not count in your GPA.
+                    </Hint>
+                  </span>
+                  <select id={`how-${e.id}`} className="input bg-fill-2" value={e.specialCase ?? ""} onChange={(ev) => !busy && onUpdate(e.id, { specialCase: (ev.target.value || null) as SpecialCase | null })}>
+                    <option value="">In school, the usual way</option>
+                    {SPECIAL_CASES.map((c) => <option key={c} value={c}>{HOW_LABEL[c](e.gradeLevel)}</option>)}
+                  </select>
+                </div>
                 <div className="sm:col-span-2">
                   {e.slug === TEACHER_ASSISTANT_SLUG ? (
                     <label className="block space-y-1.5">

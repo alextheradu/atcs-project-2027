@@ -191,7 +191,8 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, initi
                 <select className="input" value={form.eighthMath} onChange={(e) => set("eighthMath", e.target.value)}>
                   <option value="">Choose one</option>
                   <option value="ALGEBRA_I">Algebra I</option>
-                  <option value="PRE_ALGEBRA">Pre-Algebra</option>
+                  <option value="PRE_ALGEBRA">Pre-Algebra or Math 8</option>
+                  <option value="GEOMETRY">Geometry</option>
                   <option value="UNSURE">Not sure</option>
                 </select>
               </label>
@@ -232,19 +233,17 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, initi
               </div>
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-[14px] sm:col-span-2">
+              <label className="space-y-1 text-[14px]">
                 <span className="text-muted">Math in 8th grade</span>
                 <select className="input" value={form.eighthMath} onChange={(e) => set("eighthMath", e.target.value)}>
                   <option value="">Choose one</option>
                   <option value="ALGEBRA_I">Algebra I</option>
-                  <option value="PRE_ALGEBRA">Pre-Algebra</option>
+                  <option value="PRE_ALGEBRA">Pre-Algebra or Math 8</option>
+                  <option value="GEOMETRY">Geometry</option>
                   <option value="UNSURE">Not sure</option>
                 </select>
               </label>
               <GradeSelect label="Math grade" value={form.eighthMathGrade} onChange={(v) => set("eighthMathGrade", v)} />
-              <GradeSelect label="Science grade" value={form.scienceGrade} onChange={(v) => set("scienceGrade", v)} />
-              <GradeSelect label="English grade" value={form.englishGrade} onChange={(v) => set("englishGrade", v)} />
-              <GradeSelect label="History grade" value={form.historyGrade} onChange={(v) => set("historyGrade", v)} />
               <label className="space-y-1 text-[14px]">
                 <span className="text-muted">World language (optional)</span>
                 <select className="input" value={form.languageStudied} onChange={(e) => set("languageStudied", e.target.value)}>
@@ -261,6 +260,18 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, initi
                 </label>
               )}
             </div>
+            {/* Math decides the path, so it is asked up front. The other grades only tune suggestions, so they are optional and folded. */}
+            <details className="group/more" open={!!(form.scienceGrade || form.englishGrade || form.historyGrade) || undefined}>
+              <summary className="cursor-pointer list-none text-[14px] font-medium text-accent-ink hover:underline [&::-webkit-details-marker]:hidden">
+                <span className="group-open/more:hidden">Add your other grades (optional)</span>
+                <span className="hidden group-open/more:inline">Your other grades (optional)</span>
+              </summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <GradeSelect label="Science grade" value={form.scienceGrade} onChange={(v) => set("scienceGrade", v)} />
+                <GradeSelect label="English grade" value={form.englishGrade} onChange={(v) => set("englishGrade", v)} />
+                <GradeSelect label="History grade" value={form.historyGrade} onChange={(v) => set("historyGrade", v)} />
+              </div>
+            </details>
             <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported.<Hint label="About this information">The grades you enter here are deleted at the end of your first appeal cycle. Your math class, language and interests stay until you change them or delete your account. See the privacy policy.</Hint></p>
             <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={honest} onChange={(e) => setHonest(e.target.checked)} /> I&apos;m answering honestly</label>
             <div className="flex gap-2">

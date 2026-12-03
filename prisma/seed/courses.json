@@ -2020,6 +2020,7 @@
     "duration": "FULL",
     "credits": 5,
     "gradesOffered": [
+      9,
       10,
       11,
       12
@@ -2045,6 +2046,7 @@
     "duration": "FULL",
     "credits": 5,
     "gradesOffered": [
+      10,
       11,
       12
     ],
@@ -2069,6 +2071,7 @@
     "duration": "FULL",
     "credits": 5,
     "gradesOffered": [
+      11,
       12
     ],
     "description": "Advanced Topics in Computer Science (Honors) requires a strong background in computer programming. It emphasizes problem solving, procedural and data abstraction, programming and design methodology, and algorithm analysis through a project-based approach.",
@@ -2137,6 +2140,27 @@
       8
     ],
     "description": "Pre-Algebra taken in 8th grade. Reference only, not plannable.",
+    "prereqText": null,
+    "rules": null,
+    "dualEnrollment": false,
+    "dualEnrollmentNote": null,
+    "hasApExam": false,
+    "plannable": false,
+    "sourcePage": null,
+    "requirements": [],
+    "interests": []
+  },
+  {
+    "slug": "geometry-8th-grade",
+    "name": "Geometry (8th grade)",
+    "department": "MATH",
+    "level": "MIDDLE_SCHOOL",
+    "duration": "FULL",
+    "credits": 0,
+    "gradesOffered": [
+      8
+    ],
+    "description": "Geometry taken in 8th grade, after Algebra I in 7th grade. Reference only, not plannable.",
     "prereqText": null,
     "rules": null,
     "dualEnrollment": false,

@@ -1,7 +1,7 @@
 /** Eligibility across a whole plan. Pure, used on the server and in the planner. */
 import { evaluateCourse } from "./evaluate";
 import type { Grade } from "./grades";
-import type { EvalContext, EvalResult, Rule, TakenCourse } from "./types";
+import type { EighthMath, EvalContext, EvalResult, Rule, TakenCourse } from "./types";
 
 export interface PlanCourse {
   /** Entry id, or any unique key for one placement. */
@@ -15,10 +15,12 @@ export interface PlanCourse {
   prereqText: string | null;
   /** The entry carries an approved appeal. */
   approvedAppeal: boolean;
+  /** Taken over the summer after `gradeLevel`. */
+  summer?: boolean;
 }
 
 export interface StudentPrior {
-  eighthMath?: "ALGEBRA_I" | "PRE_ALGEBRA" | "UNSURE" | null;
+  eighthMath?: EighthMath | null;
   eighthMathGrade?: string | null;
 }
 
@@ -32,13 +34,14 @@ const asTaken = (c: PlanCourse): TakenCourse => ({
 export function buildContext(
   gradeLevel: number,
   others: PlanCourse[],
-  opts: { prior?: StudentPrior; names?: Record<string, string>; approvedAppeal?: boolean } = {},
+  opts: { prior?: StudentPrior; names?: Record<string, string>; approvedAppeal?: boolean; summer?: boolean } = {},
 ): EvalContext {
   return {
     gradeLevel,
     taken: others.map(asTaken),
     prior: opts.prior ? { eighthMath: opts.prior.eighthMath ?? null, eighthMathGrade: (opts.prior.eighthMathGrade as Grade | null) ?? null } : undefined,
     approvedAppeal: opts.approvedAppeal,
+    summer: opts.summer,
     names: opts.names,
   };
 }
@@ -70,7 +73,7 @@ export function evaluatePlan(
       continue;
     }
     const others = courses.filter((o) => o.key !== c.key);
-    const ctx = buildContext(c.gradeLevel, others, { ...opts, approvedAppeal: c.approvedAppeal });
+    const ctx = buildContext(c.gradeLevel, others, { ...opts, approvedAppeal: c.approvedAppeal, summer: c.summer });
     out.set(c.key, evaluateCourse(c, ctx));
   }
   return out;

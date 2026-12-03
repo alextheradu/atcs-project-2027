@@ -57,7 +57,7 @@ export async function loadPathwayStudent(userId: string): Promise<{ start: MathS
     if (!prev || RANK[e.status] > RANK[prev]) status[e.course.slug] = e.status;
   }
 
-  const start = profile?.eighthMath === "PRE_ALGEBRA" ? "prealgebra" : profile?.eighthMath === "ALGEBRA_I" ? "algebra" : null;
+  const start = profile?.eighthMath === "PRE_ALGEBRA" ? "prealgebra" : profile?.eighthMath === "ALGEBRA_I" ? "algebra" : profile?.eighthMath === "GEOMETRY" ? "geometry" : null;
   const lang = LANGUAGES.find((l) => l === profile?.languageStudied) ?? null;
   return { start, lang, grade: studentGrade(profile?.currentGrade, entries), status };
 }

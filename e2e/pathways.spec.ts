@@ -19,7 +19,7 @@ test("a student reads how levels work, switches maps, and opens a class", async 
   // Math starts from Algebra I in 8th grade.
   const algebra = page.getByRole("group", { name: "Math, starting from Algebra I in 8th grade" });
   await expect(algebra.getByRole("link", { name: "Honors Geometry, Honors", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Moving levels in math" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "More about levels in math" })).toBeVisible();
 
   await page.getByRole("link", { name: "Pre-Algebra", exact: true }).click();
   await expect(page).toHaveURL(/start=prealgebra/);

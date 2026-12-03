@@ -165,11 +165,12 @@ export async function finishOnboarding(): Promise<ActionResult<{ planId: string 
               : null,
           }).picks
         : [];
-    const courses = picks.length ? await db.course.findMany({ where: { id: { in: picks.map((p) => p.courseId) } }, select: { id: true, credits: true } }) : [];
+    const courses = picks.length ? await db.course.findMany({ where: { id: { in: picks.map((p) => p.courseId) } }, select: { id: true, credits: true, gradesOffered: true } }) : [];
     const plan = await db.plan.create({
       data: {
         ownerId: user.id, name: profile.cohort === "INCOMING_8" ? "Plan A (starter draft)" : "Plan A", isPrimary: true,
-        entries: { create: courses.map((c) => ({ courseId: c.id, gradeLevel: 9, credits: c.credits, source: "STARTER" as const })) },
+        // A pick the catalog does not list for 9th grade is a special case, not a mistake.
+        entries: { create: courses.map((c) => ({ courseId: c.id, gradeLevel: 9, credits: c.credits, source: "STARTER" as const, specialCase: c.gradesOffered.includes(9) ? null : ("OTHER" as const) })) },
       },
     });
     planId = plan.id;

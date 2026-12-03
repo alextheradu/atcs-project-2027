@@ -19,7 +19,7 @@ export interface StarterCourse {
 
 export interface StarterInput {
   interests: string[];
-  eighthMath?: "ALGEBRA_I" | "PRE_ALGEBRA" | "UNSURE" | null;
+  eighthMath?: "ALGEBRA_I" | "PRE_ALGEBRA" | "GEOMETRY" | "UNSURE" | null;
   mathGrade?: Grade | null;
   scienceGrade?: Grade | null;
   englishGrade?: Grade | null;
@@ -53,6 +53,7 @@ const MIN_CREDITS = 35;
 const MAX_CREDITS = 40;
 const LEVEL_ORDER: Record<string, number> = { CP: 0, ENHANCED: 1, HONORS: 2 };
 const ROMAN = ["", "i", "ii", "iii", "iv", "v"];
+const AFTER_EIGHTH_GEOMETRY = "algebra-ii-with-trigonometry";
 
 const byName = (a: StarterCourse, b: StarterCourse) => a.name.localeCompare(b.name);
 const strong = (g: Grade | null | undefined) => !!g && gradeAtLeast(g, "A_MINUS") === true;
@@ -73,6 +74,11 @@ function requiredFor(kind: (typeof REQUIRED)[number], all: StarterCourse[], inpu
     }
     // No language given: show the first beginner course. The pick says so, the student chooses.
     return pool.find((c) => c.slug.endsWith("-i") && !c.slug.includes("heritage")) ?? null;
+  }
+  // After 8th grade Geometry the next class is Algebra II, not the Geometry every other 9th grader starts with.
+  if (kind === "MATH" && input.eighthMath === "GEOMETRY") {
+    const next = all.find((c) => c.plannable && c.slug === AFTER_EIGHTH_GEOMETRY);
+    if (next) return next;
   }
   // Geometry is the 9th grade math course on both 8th grade paths (page 37 diagram).
   if (kind === "MATH") return pool.find((c) => c.slug === "geometry") ?? pool.find((c) => c.slug.includes("geometry")) ?? null;
@@ -104,10 +110,13 @@ export function buildStarterPlan(courses: StarterCourse[], input: StarterInput):
     used.add(c.id);
     credits += c.credits;
     const guessed = kind === "WORLD_LANG" && !input.language;
+    const ahead = kind === "MATH" && c.slug === AFTER_EIGHTH_GEOMETRY && input.eighthMath === "GEOMETRY";
     picks.push({
       courseId: c.id, slug: c.slug, name: c.name, role: "required",
-      fit: guessed ? "worth considering, a supervisor decides" : "likely a fit",
-      reason: guessed ? "Pick the language you want to study. This is only the first beginner course." : "Required in 9th grade or early in the sequence.",
+      fit: guessed || ahead ? "worth considering, a supervisor decides" : "likely a fit",
+      reason: guessed ? "Pick the language you want to study. This is only the first beginner course."
+        : ahead ? "You took Geometry in 8th grade, so Algebra II comes next. Your math supervisor decides the level."
+        : "Required in 9th grade or early in the sequence.",
     });
     const s = stretchFor(kind, c, courses, input);
     if (s) {

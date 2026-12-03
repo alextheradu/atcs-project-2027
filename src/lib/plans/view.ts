@@ -1,6 +1,6 @@
 /** Shapes shared by the planner page and its client components. Pure. */
 import type { Rule } from "@/lib/eligibility";
-import type { WarnEntry } from "@/lib/plan-warnings";
+import type { SpecialCase, WarnEntry } from "@/lib/plan-warnings";
 import type { CourseTag, EntryStatus, TrackedEntry } from "@/lib/requirements";
 
 export interface EntryView {
@@ -24,6 +24,8 @@ export interface EntryView {
   prereqText: string | null;
   /** The entry carries an approved appeal (Phase 7). */
   approvedAppeal: boolean;
+  /** Off the usual path: summer, outside school, or another case. Self-reported. */
+  specialCase: SpecialCase | null;
 }
 
 export const toTracked = (e: EntryView): TrackedEntry => ({
@@ -42,6 +44,7 @@ export const toWarnEntry = (e: EntryView): WarnEntry => ({
   gradeLevel: e.gradeLevel,
   credits: e.credits,
   gradesOffered: e.gradesOffered,
+  specialCase: e.specialCase,
 });
 
 const GRADE_LABEL: Record<string, string> = {

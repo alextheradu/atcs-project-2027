@@ -57,7 +57,7 @@ const SECTIONS: Record<ExportKey, Builder> = {
       take: CAP,
       select: {
         name: true, isPrimary: true, status: true, submittedAt: true, decidedAt: true, createdAt: true, updatedAt: true,
-        entries: { orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }], select: { gradeLevel: true, status: true, grade: true, credits: true, source: true, note: true, overrideAppealId: true, course: { select: { name: true, slug: true } } } },
+        entries: { orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }], select: { gradeLevel: true, status: true, grade: true, credits: true, source: true, note: true, specialCase: true, overrideAppealId: true, course: { select: { name: true, slug: true } } } },
         comments: { orderBy: { createdAt: "asc" }, select: { body: true, createdAt: true, authorId: true, author: { select: { role: true } } } },
       },
     });

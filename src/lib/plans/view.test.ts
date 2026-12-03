@@ -6,7 +6,7 @@ const e: EntryView = {
   id: "e1", courseId: "c1", slug: "honors-biology", name: "Honors Biology", department: "SCIENCE", level: "HONORS",
   duration: "FULL", gradeLevel: 9, status: "COMPLETED", grade: "A_MINUS", credits: 6, courseCredits: 5,
   gradesOffered: [9], tags: [{ kind: "SCI_BIO", credits: 5, provisional: false }],
-  rules: null, prereqText: null, approvedAppeal: false,
+  rules: null, prereqText: null, approvedAppeal: false, specialCase: null,
 };
 
 describe("entry view mappers", () => {
@@ -14,7 +14,7 @@ describe("entry view mappers", () => {
     expect(toTracked(e)).toEqual({ id: "e1", gradeLevel: 9, status: "COMPLETED", grade: "A_MINUS", credits: 6, courseCredits: 5, tags: e.tags });
   });
   it("maps to the warning input", () => {
-    expect(toWarnEntry(e)).toEqual({ id: "e1", name: "Honors Biology", gradeLevel: 9, credits: 6, gradesOffered: [9] });
+    expect(toWarnEntry(e)).toEqual({ id: "e1", name: "Honors Biology", gradeLevel: 9, credits: 6, gradesOffered: [9], specialCase: null });
   });
   it("labels letter grades readably", () => {
     expect(gradeLabel("A_MINUS")).toBe("A-");

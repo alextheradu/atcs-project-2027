@@ -14,7 +14,7 @@ import { toTracked, toWarnEntry, type EntryView } from "@/lib/plans/view";
 import { summarize, type GraduationSettings, type RequirementRuleInput } from "@/lib/requirements";
 import { recoverPlanChange, type PlanChange } from "@/lib/drafts/planner";
 
-export interface EntryPatch { status?: EntryView["status"]; grade?: string | null; credits?: number }
+export interface EntryPatch { status?: EntryView["status"]; grade?: string | null; credits?: number; specialCase?: EntryView["specialCase"] }
 
 export interface EditorInput {
   plan: { id: string; status: string };
@@ -54,7 +54,7 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
     () =>
       entries.map((e) => ({
         key: e.id, slug: e.slug, name: e.name, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade,
-        rules: e.rules, prereqText: e.prereqText, approvedAppeal: e.approvedAppeal,
+        rules: e.rules, prereqText: e.prereqText, approvedAppeal: e.approvedAppeal, summer: e.specialCase === "SUMMER",
       })),
     [entries],
   );
@@ -121,7 +121,7 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
     id: `tmp-${crypto.randomUUID()}`, courseId: course.id, slug: course.slug, name: course.name, department: course.department,
     level: course.level, duration: course.duration, gradeLevel: grade, status: "PLANNED", grade: null, credits: credits ?? course.credits,
     courseCredits: course.courseCredits, gradesOffered: course.gradesOffered,
-    tags: course.tags as EntryView["tags"], rules: course.rules, prereqText: course.prereqText, approvedAppeal: false,
+    tags: course.tags as EntryView["tags"], rules: course.rules, prereqText: course.prereqText, approvedAppeal: false, specialCase: null,
   });
 
   const actions = {
@@ -141,6 +141,7 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
                 ...e,
                 status,
                 credits: patch.credits ?? e.credits,
+                specialCase: patch.specialCase !== undefined ? patch.specialCase : e.specialCase,
                 grade: status !== "COMPLETED" ? null : patch.grade !== undefined ? patch.grade : e.grade,
               };
             }),

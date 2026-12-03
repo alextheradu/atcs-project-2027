@@ -85,6 +85,17 @@ describe("buildStarterPlan", () => {
     expect(buildStarterPlan(catalog, { ...base, mathGrade: "A" }).stretch).toEqual([]);
   });
 
+  it("after 8th grade Geometry, math is Algebra II and the supervisor decides", () => {
+    const withA2 = [...catalog, c("algebra-ii-with-trigonometry", ["MATH"], { gradesOffered: [9, 10, 11], hasPrereq: true })];
+    const plan = buildStarterPlan(withA2, { ...base, eighthMath: "GEOMETRY", mathGrade: "A" });
+    const math = plan.picks.find((p) => p.slug === "algebra-ii-with-trigonometry");
+    expect(math).toMatchObject({ role: "required", fit: "worth considering, a supervisor decides" });
+    expect(plan.picks.some((p) => p.slug === "geometry")).toBe(false);
+    expect(plan.stretch.some((p) => p.slug.includes("algebra") || p.slug.includes("geometry"))).toBe(false);
+    // Without that class in the catalog it falls back to the usual pick.
+    expect(buildStarterPlan(catalog, { ...base, eighthMath: "GEOMETRY" }).picks.some((p) => p.slug === "geometry")).toBe(true);
+  });
+
   it("never claims a placement", () => {
     const text = JSON.stringify(buildStarterPlan(catalog, { ...base, mathGrade: "A", eighthMath: "ALGEBRA_I" })).toLowerCase();
     expect(text).not.toContain("placed in");

@@ -20,10 +20,13 @@ export const SUBJECT_LABEL: Record<Subject, string> = {
   cs: "Computer science",
 };
 
-/** What a student took in 8th grade. The math charts start from one of the two. */
-export const MATH_STARTS = ["algebra", "prealgebra"] as const;
+/**
+ * What a student took in 8th grade. The school charts the first two. Geometry is the Algebra I chart moved up
+ * one year, for students who took Algebra I in 7th grade.
+ */
+export const MATH_STARTS = ["algebra", "prealgebra", "geometry"] as const;
 export type MathStart = (typeof MATH_STARTS)[number];
-export const START_LABEL: Record<MathStart, string> = { algebra: "Algebra I", prealgebra: "Pre-Algebra" };
+export const START_LABEL: Record<MathStart, string> = { algebra: "Algebra I", prealgebra: "Pre-Algebra", geometry: "Geometry" };
 
 export const LANGUAGES = ["spanish", "french", "italian", "chinese"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -61,9 +64,22 @@ export interface PathMap {
   lanes: string[];
   cells: MapCell[];
   moves: { from: string; to: string; kind: MoveKind }[];
-  /** How moving between levels works in this subject, each with its printed page. */
-  rules: { text: string; page: number }[];
+  /**
+   * How moving between levels works in this subject, each with its printed page. `about` marks a rule that
+   * names the grade it takes to stay at a level or to move up one, so the page can show those first.
+   */
+  rules: LevelRule[];
   source: string;
+}
+
+type ClassLevel = "CP" | "ENHANCED" | "HONORS" | "AP";
+
+export interface LevelRule {
+  text: string;
+  page: number;
+  about?: "stay" | "up";
+  /** The class levels an `about` rule speaks to, so a class page only shows the ones that fit it. */
+  levels?: ClassLevel[];
 }
 
 type Move = PathMap["moves"][number];
@@ -102,8 +118,9 @@ const MATH_ALGEBRA: PathMap = {
   ],
   rules: [
     { text: "Honors Geometry in 9th grade is by supervisor recommendation. It looks at your 8th grade Algebra I grades, a placement exam and a teacher evaluation.", page: 37 },
-    { text: "To stay in Honors, keep a B average or better.", page: 37 },
+    { text: "To stay in Honors, keep a B average or better.", page: 37, about: "stay", levels: ["HONORS", "AP"] },
     { text: "You can move up into Honors later, based on your math grades, a placement exam and a teacher recommendation.", page: 37 },
+    { text: "To move up from Enhanced to Honors or AP, you need a test and quiz average of A or higher in your Enhanced class, and a placement exam.", page: 30, about: "up", levels: ["ENHANCED"] },
     { text: "Teachers can also recommend moving from Honors down to Enhanced.", page: 37 },
     { text: "After Algebra II with Trigonometry you can take College Algebra, Statistics or Discrete Math. A B+ or higher in College Algebra can lead on to AP Statistics, or to Pre-Calculus with a placement exam.", page: 32 },
     { text: "After AP Calculus BC you can take Advanced Topics in Calculus (Honors).", page: 33 },
@@ -139,11 +156,49 @@ const MATH_PREALGEBRA: PathMap = {
   ],
   rules: [
     { text: "Geometry Enhanced in 9th grade needs a B- or higher in 8th grade math and a teacher and supervisor recommendation.", page: 30 },
-    { text: "To move up from College prep to Enhanced, you need a test and quiz average of A or higher in your College prep class.", page: 30 },
-    { text: "To stay in Enhanced, you need a test and quiz average of C+ or higher.", page: 30 },
+    { text: "To move up from College prep to Enhanced, you need a test and quiz average of A or higher in your College prep class.", page: 30, about: "up", levels: ["CP"] },
+    { text: "To stay in Enhanced, you need a test and quiz average of C+ or higher.", page: 30, about: "stay", levels: ["ENHANCED"] },
     { text: "If you did very well in Math 8, you may be able to take Geometry Enhanced and Algebra I Enhanced together in 9th grade, which leads to Calculus. Ask the math supervisor.", page: 37 },
   ],
   source: "Typical Math Paths chart, Program of Studies p. 36",
+};
+
+const MATH_GEOMETRY: PathMap = {
+  key: "math-geometry",
+  subject: "math",
+  title: "Math, starting from Geometry in 8th grade",
+  columns: ["8th grade", "9th grade", "10th grade", "11th grade", "12th grade"],
+  lanes: ["Honors and AP", "Enhanced", "College prep"],
+  cells: [
+    { id: "start", col: 0, lane: "all", slugs: ["geometry-8th-grade"] },
+    { id: "ha2", col: 1, lane: 0, slugs: ["honors-algebra-ii-with-trigonometry"] },
+    { id: "a2e", col: 1, lane: 1, slugs: ["algebra-ii-with-trigonometry-enhanced"] },
+    { id: "a2", col: 1, lane: 2, slugs: ["algebra-ii-with-trigonometry"] },
+    { id: "apc", col: 2, lane: 0, slugs: ["ap-pre-calculus"] },
+    { id: "pc", col: 2, lane: 1, slugs: ["pre-calculus"] },
+    { id: "electives", col: 2, lane: 2, span: 2, slugs: ["college-algebra", "statistics", "discrete-math", "ap-statistics"], note: "Electives" },
+    { id: "apcalc", col: 3, lane: 0, slugs: ["ap-calculus-bc", "ap-calculus-ab"] },
+    { id: "calc", col: 3, lane: 1, slugs: ["calculus"] },
+    { id: "adv", col: 4, lane: 0, slugs: ["advanced-topics-in-calculus-honors"] },
+  ],
+  moves: [
+    next("start", "ha2"), next("start", "a2e"), next("start", "a2"),
+    next("ha2", "apc"), down("ha2", "pc"),
+    next("a2e", "pc"), up("a2e", "apc"), down("a2e", "electives"),
+    next("a2", "electives"),
+    next("apc", "apcalc"), down("apc", "calc"),
+    next("pc", "calc"), up("pc", "apcalc"),
+    next("apcalc", "adv"),
+  ],
+  rules: [
+    { text: "The school's chart starts from Algebra I or Pre-Algebra in 8th grade, not Geometry. This map is the Algebra I chart moved up one year, so your math supervisor decides where you start.", page: 36 },
+    { text: "To stay in Honors, keep a B average or better.", page: 37, about: "stay", levels: ["HONORS", "AP"] },
+    { text: "You can move up into Honors later, based on your math grades, a placement exam and a teacher recommendation.", page: 37 },
+    { text: "To move up from Enhanced to Honors or AP, you need a test and quiz average of A or higher in your Enhanced class, and a placement exam.", page: 30, about: "up", levels: ["ENHANCED"] },
+    { text: "Teachers can also recommend moving from Honors down to Enhanced.", page: 37 },
+    { text: "After AP Calculus BC you can take Advanced Topics in Calculus (Honors).", page: 33 },
+  ],
+  source: "Typical Math Paths chart, Program of Studies p. 36, moved up one year",
 };
 
 const SCIENCE: PathMap = {
@@ -172,9 +227,9 @@ const SCIENCE: PathMap = {
     next("c", "p"), up("c", "pe"),
   ],
   rules: [
-    { text: "To stay in Honors, keep a B average for the year.", page: 38 },
-    { text: "To be considered for Honors next year, you need an A (93 or above) for the year in Enhanced.", page: 38 },
-    { text: "To move from College prep up to Enhanced, you need an A (93 or above) for the year.", page: 38 },
+    { text: "To stay in Honors, keep a B average for the year.", page: 38, about: "stay", levels: ["HONORS", "AP"] },
+    { text: "To be considered for Honors next year, you need an A (93 or above) for the year in Enhanced.", page: 38, about: "up", levels: ["ENHANCED"] },
+    { text: "To move from College prep up to Enhanced, you need an A (93 or above) for the year.", page: 38, about: "up", levels: ["CP"] },
     { text: "Honors Chemistry and Honors Physics use a lot of math, so Honors math is highly recommended.", page: 38 },
     { text: "Any physics class can be swapped for Applied Physics and Engineering, a two period, 10 credit class.", page: 45 },
     { text: "After these three, you can add science electives and AP sciences. Each has its own prerequisites.", page: 45 },
@@ -186,7 +241,7 @@ const CS: PathMap = {
   key: "cs",
   subject: "cs",
   title: "Computer science",
-  columns: ["Any grade", "10th to 12th grade", "11th or 12th grade", "12th grade"],
+  columns: ["Any grade", "9th to 12th grade", "10th to 12th grade", "11th or 12th grade"],
   lanes: [""],
   cells: [
     { id: "intro", col: 0, lane: 0, slugs: ["introduction-to-computer-science-and-app-development"] },
@@ -198,6 +253,7 @@ const CS: PathMap = {
   rules: [
     { text: "You can start at Honors Computer Science without the intro class if you have taken or are taking Honors Algebra II or Algebra II Enhanced and really like programming.", page: 35 },
     { text: "Honors Computer Science and AP Computer Science A are by teacher and supervisor recommendation.", page: 35 },
+    { text: "Honors Computer Science is open to every grade, and 9th graders get in by placement. AP Computer Science A is for 10th to 12th grade and Advanced Topics for 11th and 12th. The printed Program of Studies lists each one a year later.", page: 35 },
     { text: "Levels may change with a teacher recommendation.", page: 36 },
   ],
   source: "Typical Comp Sci Paths chart, Program of Studies p. 36",
@@ -227,9 +283,9 @@ const ENGLISH: PathMap = {
   ],
   rules: [
     { text: "Honors placement is by teacher, supervisor and principal recommendation.", page: 15 },
-    { text: "To stay in Honors, keep a B average.", page: 15 },
-    { text: "To move up from College prep, you need an A (93 or above) average in 9th grade, or a 90 average or better in 10th or 11th grade.", page: 15 },
-    { text: "AP English classes need a 90 average in Honors English.", page: 16 },
+    { text: "To stay in Honors, keep a B average.", page: 15, about: "stay", levels: ["HONORS"] },
+    { text: "To move up from College prep, you need an A (93 or above) average in 9th grade, or a 90 average or better in 10th or 11th grade.", page: 15, about: "up", levels: ["CP"] },
+    { text: "AP English classes need a 90 average in Honors English.", page: 16, about: "up", levels: ["HONORS"] },
     { text: "AP Capstone Seminar in 10th grade leads to AP Capstone Research.", page: 18 },
   ],
   source: "English course order and level rules, Program of Studies p. 15 to 18",
@@ -258,8 +314,8 @@ const SOCIAL: PathMap = {
   rules: [
     { text: "Everyone takes World History in 9th grade, U.S. History I in 10th and U.S. History II in 11th.", page: 23 },
     { text: "Honors and AP placement is by teacher and supervisor recommendation.", page: 23 },
-    { text: "To move up to Honors or AP, you need at least an A.", page: 23 },
-    { text: "To stay in Honors or AP, keep a B average.", page: 23 },
+    { text: "To move up to Honors or AP, you need at least an A.", page: 23, about: "up", levels: ["CP"] },
+    { text: "To stay in Honors or AP, keep a B average.", page: 23, about: "stay", levels: ["HONORS", "AP"] },
   ],
   source: "Social studies course order and level rules, Program of Studies p. 23",
 };
@@ -306,7 +362,7 @@ function languageMap(lang: Language): PathMap {
 export function pathMap(subject: Subject, opts: { start?: MathStart; lang?: Language }): PathMap {
   switch (subject) {
     case "math":
-      return opts.start === "prealgebra" ? MATH_PREALGEBRA : MATH_ALGEBRA;
+      return opts.start === "prealgebra" ? MATH_PREALGEBRA : opts.start === "geometry" ? MATH_GEOMETRY : MATH_ALGEBRA;
     case "science":
       return SCIENCE;
     case "english":
@@ -321,7 +377,16 @@ export function pathMap(subject: Subject, opts: { start?: MathStart; lang?: Lang
 }
 
 export function allMaps(): PathMap[] {
-  return [MATH_ALGEBRA, MATH_PREALGEBRA, SCIENCE, ENGLISH, SOCIAL, ...LANGUAGES.map(languageMap), CS];
+  return [MATH_ALGEBRA, MATH_PREALGEBRA, MATH_GEOMETRY, SCIENCE, ENGLISH, SOCIAL, ...LANGUAGES.map(languageMap), CS];
+}
+
+/** The stay and move-up grade rules that speak to a class at its level, from every map it is on, each once. */
+export function levelRulesFor(slug: string, level: string): LevelRule[] {
+  const seen = new Set<string>();
+  return allMaps()
+    .filter((m) => m.cells.some((c) => c.slugs.includes(slug)))
+    .flatMap((m) => m.rules.filter((r) => r.about && r.levels?.some((l) => l === level)))
+    .filter((r) => (seen.has(r.text) ? false : (seen.add(r.text), true)));
 }
 
 export function mapSlugs(map: PathMap): string[] {

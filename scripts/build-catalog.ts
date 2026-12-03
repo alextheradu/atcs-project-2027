@@ -340,17 +340,20 @@ def("Discrete Math", { name: "Discrete Math", level: "CP", req: MATH, dual: "Dua
 // Computer science sits in the Math department section of the PDF.
 def("Introduction to Computer Science and App Development", { name: "Introduction to Computer Science and App Development", level: "CP", dept: "COMPUTER_SCIENCE",
   prereq: "Co-requisite or Prerequisite: Geometry or Geometry Enhanced" });
-def("Honors Computer Science", { name: "Honors Computer Science", level: "HONORS", dept: "COMPUTER_SCIENCE",
+// Grade levels for the three classes below were given by the owner on 2026-12-03 and are wider than the PDF
+// prints (Honors 10 to 12, AP 11 and 12, Advanced Topics 12). See DECISIONS 2026-12-03.
+def("Honors Computer Science", { name: "Honors Computer Science", level: "HONORS", dept: "COMPUTER_SCIENCE", grades: [9, 10, 11, 12],
   desc: "In this full-year elective course students will learn the fundamentals of computer programming in Java, with an emphasis on the development of logical thinking and problem-solving skills.",
   prereq: "Co-requisite or Prerequisite: Honors Algebra II with Trigonometry or Algebra II with Trigonometry Enhanced and a high level of interest in programming, or Intro to Computer Science and App Development Placement by recommendation of teacher and supervisor" });
-def("Advanced Placement Computer Science A", { name: "AP Computer Science A", level: "AP", dept: "COMPUTER_SCIENCE" });
-def("Advanced Topics in Computer Science (Honors)", { name: "Advanced Topics in Computer Science (Honors)", level: "HONORS", dept: "COMPUTER_SCIENCE" });
+def("Advanced Placement Computer Science A", { name: "AP Computer Science A", level: "AP", dept: "COMPUTER_SCIENCE", grades: [10, 11, 12] });
+def("Advanced Topics in Computer Science (Honors)", { name: "Advanced Topics in Computer Science (Honors)", level: "HONORS", dept: "COMPUTER_SCIENCE", grades: [11, 12] });
 
 // Middle school pseudo-courses so the eligibility engine can reference 8th grade math.
 for (const [name, desc] of [
   ["Math 8", "Eighth grade mathematics. Reference only, not plannable."],
   ["Algebra I (8th grade)", "Algebra I taken in 8th grade. Reference only, not plannable."],
   ["Pre-Algebra (8th grade)", "Pre-Algebra taken in 8th grade. Reference only, not plannable."],
+  ["Geometry (8th grade)", "Geometry taken in 8th grade, after Algebra I in 7th grade. Reference only, not plannable."],
 ] as const) {
   add(null, "MATH", { name, level: "MIDDLE_SCHOOL", credits: 0, grades: [8], plannable: false, desc, prereq: null, interests: [] });
 }

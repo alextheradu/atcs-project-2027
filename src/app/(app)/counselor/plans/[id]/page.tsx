@@ -23,7 +23,7 @@ export default async function CounselorPlan({ params }: { params: Promise<{ id: 
   const { plan, entries } = data;
 
   const [courses, interests, config, owner, profile, comments, guidanceConfig] = await Promise.all([
-    loadPickerCourses(),
+    loadPickerCourses(plan.gradYear),
     db.interestTag.findMany({ select: { slug: true, label: true } }),
     getGraduationConfig(),
     db.user.findUnique({ where: { id: plan.ownerId }, select: { name: true, email: true } }),

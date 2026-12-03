@@ -19,6 +19,13 @@ Important: the PDF thresholds use "initial test/quiz average", but we only have 
 
 Example from the PDF, Honors Algebra II with Trigonometry: an initial test/quiz average of B or higher in Honors Geometry, or an A in Geometry Enhanced and Algebra I Enhanced, plus proficiency on a placement exam, plus supervisor and teacher recommendation. Encode as `any[ minGrade(honors-geometry, B), all[ minGrade(geometry-enhanced, A), minGrade(algebra-i-enhanced or priorCoursework ALGEBRA_I, A) ] ]` plus `manual` leaves. The PDF's punctuation leaves it unclear whether the placement exam applies to both branches, so encode it as a `manual` leaf on the second branch and flag it for a supervisor to confirm. Write tests from several PDF examples across math, science, CS, English, and world language. Do not encode a rule you cannot trace to the PDF. Leave it as free text and a `manual` leaf.
 
+## Off the usual path
+
+- 8th grade Geometry (`EighthMath.GEOMETRY`): the PDF charts no path from it, so a requirement on high school Algebra I or Geometry that would fail becomes a note for the math supervisor.
+- `PlanEntry.specialCase` (`SUMMER`, `OUTSIDE`, `OTHER`) is set by the student. Summer and outside classes take no period and sit out the yearly credit minimum, any special case quiets the grade warning, and a summer class is judged as coming after the school year it follows.
+- `Course.priorRules` with `priorRulesThroughGradYear` keeps the earlier requirements for students graduating in that year or earlier. One course row, never a copy. `rulesFor(course, gradYear)` picks the set.
+- `gradeNeeded(rules, fromSlug)` reads the grade a next class asks for in the class before it. The class page lists it beside "Leads to".
+
 ## Pathways
 
 `CourseEdge` rows connect courses per track (MATH, SCIENCE, COMPUTER_SCIENCE, WORLD_LANGUAGE, ENGLISH, SOCIAL_STUDIES). `kind` is `STANDARD` (the normal next step) or `ADVANCE` (moving up a level, needs an appeal if the criteria are not met). Derive edges from the pathway diagrams in the PDF (math, computer science, and science "typical paths") and the prerequisite text, with the prerequisite text as the source of truth.

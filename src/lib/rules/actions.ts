@@ -16,16 +16,24 @@ const fail = (error: string): ActionResult => ({ ok: false, error });
 const editor = () => requireRole("ADMIN", "SUPERVISOR");
 const id = z.string().regex(/^[a-z0-9]{1,64}$/i, "Invalid id.");
 
-const rulesInput = z.object({ courseId: id, rules: ruleSchema.nullable() });
+const rulesInput = z.object({
+  courseId: id,
+  rules: ruleSchema.nullable(),
+  /**
+   * The last graduating class that keeps the rule being replaced. A year keeps it, null drops any earlier
+   * rule so everyone is on the new one, and leaving it out changes nothing about the earlier rule.
+   */
+  keepEarlierThrough: z.number().int().min(2020).max(2100).nullable().optional(),
+});
 
 /** Save a course's rule tree. `null` clears it, which leaves the catalog text as a plain note. */
 export async function saveCourseRules(input: unknown): Promise<ActionResult> {
   const actor = await editor();
   const parsed = rulesInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid rule.");
-  const { courseId, rules } = parsed.data;
+  const { courseId, rules, keepEarlierThrough } = parsed.data;
 
-  const course = await db.course.findUnique({ where: { id: courseId }, select: { id: true, slug: true, department: true, rules: true } });
+  const course = await db.course.findUnique({ where: { id: courseId }, select: { id: true, slug: true, department: true, rules: true, priorRules: true, priorRulesThroughGradYear: true } });
   if (!course) return fail("Course not found.");
   // The scope check is the authorization. Hiding the page is only a convenience.
   if (!canEditDepartment(actor, course.department)) throw new ForbiddenError();
@@ -41,8 +49,16 @@ export async function saveCourseRules(input: unknown): Promise<ActionResult> {
     }
   }
 
+  // The earlier rule is the one students were planning under. Once one is kept, a second edit must not replace
+  // it with an in-between version, so only the cutoff year moves.
+  const json = (v: unknown) => (v == null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
+  const earlier =
+    keepEarlierThrough === undefined ? {}
+    : keepEarlierThrough === null ? { priorRules: Prisma.DbNull, priorRulesThroughGradYear: null }
+    : { priorRules: json(course.priorRulesThroughGradYear != null ? course.priorRules : course.rules), priorRulesThroughGradYear: keepEarlierThrough };
+
   await db.$transaction(async (tx) => {
-    await tx.course.update({ where: { id: courseId }, data: { rules: rules ? (rules as unknown as Prisma.InputJsonValue) : Prisma.DbNull } });
+    await tx.course.update({ where: { id: courseId }, data: { rules: json(rules), ...earlier } });
     await writeAudit(
       {
         actor,
@@ -50,7 +66,7 @@ export async function saveCourseRules(input: unknown): Promise<ActionResult> {
         entityType: "Course",
         entityId: courseId,
         before: (course.rules ?? null) as Prisma.InputJsonValue | null,
-        after: (rules ?? null) as Prisma.InputJsonValue | null,
+        after: (keepEarlierThrough === undefined ? (rules ?? null) : { rules: rules ?? null, keepEarlierThrough }) as Prisma.InputJsonValue | null,
       },
       tx,
     );

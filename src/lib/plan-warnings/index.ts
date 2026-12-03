@@ -8,7 +8,15 @@ export interface WarnEntry {
   gradeLevel: number;
   credits: number;
   gradesOffered: number[];
+  /** The student marked this class as off the usual path. See `SPECIAL_CASES`. */
+  specialCase?: SpecialCase | null;
 }
+
+export const SPECIAL_CASES = ["SUMMER", "OUTSIDE", "OTHER"] as const;
+export type SpecialCase = (typeof SPECIAL_CASES)[number];
+export const SPECIAL_CASE_LABEL: Record<SpecialCase, string> = { SUMMER: "Summer", OUTSIDE: "Outside school", OTHER: "Special case" };
+/** A summer or outside class takes no period of the school day, and is not part of the year's school schedule. */
+export const offSchedule = (c: SpecialCase | null | undefined) => c === "SUMMER" || c === "OUTSIDE";
 
 export type PlanWarning =
   | { code: "YEAR_UNDER_MIN"; grade: number; have: number; need: number }
@@ -29,7 +37,8 @@ export function computeWarnings(
   const out: PlanWarning[] = [];
 
   for (const grade of [9, 10, 11, 12]) {
-    const inYear = entries.filter((e) => e.gradeLevel === grade);
+    // The 30 credit minimum and the period count are about the school day, so summer and outside classes sit out.
+    const inYear = entries.filter((e) => e.gradeLevel === grade && !offSchedule(e.specialCase));
     const have = sumCredits(inYear.map((e) => e.credits));
     const need = grade === 12 ? settings.minFinalYear : settings.minPerYear;
     if (have < need) out.push({ code: "YEAR_UNDER_MIN", grade, have, need });
@@ -41,7 +50,8 @@ export function computeWarnings(
   }
 
   for (const e of entries) {
-    if (e.gradesOffered.length > 0 && !e.gradesOffered.includes(e.gradeLevel)) {
+    // A special case is the student saying "I know this is not the usual year".
+    if (!e.specialCase && e.gradesOffered.length > 0 && !e.gradesOffered.includes(e.gradeLevel)) {
       out.push({ code: "GRADE_NOT_OFFERED", entryId: e.id, name: e.name, grade: e.gradeLevel, offered: e.gradesOffered });
     }
   }

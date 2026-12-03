@@ -9,7 +9,7 @@ const changeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("update"), courseId: id, patch }),
 ]);
 export type PlanChange = z.infer<typeof changeSchema>;
-interface Entry { id: string; courseId: string; gradeLevel: number; status: string; grade: string | null; credits: number }
+interface Entry { id: string; courseId: string; gradeLevel: number; status: string; grade: string | null; credits: number; specialCase?: string | null }
 
 /** null means already saved. Conflicts need a person, never a silent replay. */
 export function recoverPlanChange(raw: unknown, entries: Entry[]) {

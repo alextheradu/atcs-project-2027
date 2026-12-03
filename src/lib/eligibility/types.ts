@@ -1,5 +1,11 @@
 import type { Grade } from "./grades";
 
+/**
+ * The student's 8th grade math class. Geometry means Algebra I came even earlier. The Program of Studies
+ * has no chart for that start, so the engine never guesses there: it hands the question to a person.
+ */
+export type EighthMath = "ALGEBRA_I" | "PRE_ALGEBRA" | "GEOMETRY" | "UNSURE";
+
 /** A prerequisite rule tree. Stored as JSON in `Course.rules`. */
 
 interface LeafBase {
@@ -85,7 +91,12 @@ export interface EvalContext {
   gradeLevel: number;
   /** Everything else on the plan, plus past courses. Do not include the target itself. */
   taken: TakenCourse[];
-  prior?: { eighthMath?: "ALGEBRA_I" | "PRE_ALGEBRA" | "UNSURE" | null; eighthMathGrade?: Grade | null };
+  prior?: { eighthMath?: EighthMath | null; eighthMathGrade?: Grade | null };
+  /**
+   * The target is taken over the summer after `gradeLevel`. Classes from that same school year are then already
+   * behind it, and a class listed for the next grade is in reach.
+   */
+  summer?: boolean;
   /** The plan entry carries an approved appeal for this course. */
   approvedAppeal?: boolean;
   /** Course names by slug, for messages. A slug is shown when a name is missing. */

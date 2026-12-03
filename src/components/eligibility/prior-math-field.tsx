@@ -38,6 +38,7 @@ export function PriorMathField({ initial }: { initial?: { eighthMath?: string | 
             <option value="">Choose one</option>
             <option value="ALGEBRA_I">Algebra I</option>
             <option value="PRE_ALGEBRA">Pre-Algebra or Math 8</option>
+            <option value="GEOMETRY">Geometry</option>
           </select>
         </label>
         <label className="block space-y-1">

@@ -15,7 +15,7 @@ export interface TRow {
   closesAt: string | null;
 }
 
-const KINDS: [string, string][] = [["APPEAL_WINDOW", "Appeal window"], ["COURSE_SELECTION", "Course selection"], ["GRADES_DUE", "Grades due"], ["APPEAL_DECISIONS", "Decisions due"], ["OTHER", "Other"]];
+const KINDS: [string, string][] = [["APPEAL_WINDOW", "Appeal window"], ["COURSE_SELECTION", "Course selection"], ["GRADES_DUE", "Grades due"], ["APPEAL_DECISIONS", "Decisions due"], ["PLACEMENT_TEST", "Placement test (incoming 9th graders)"], ["OTHER", "Other"]];
 const day = (s: string) => new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export function TimelineEditor({ rows }: { rows: TRow[] }) {

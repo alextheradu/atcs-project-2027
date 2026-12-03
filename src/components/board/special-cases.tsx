@@ -35,7 +35,7 @@ export function SpecialCases({ studentName }: { studentName: string | null }) {
           <Row
             title="Advanced courses over the summer"
             description="Get ahead in a core subject at an outside school."
-            hint="These courses can be demanding and typically cost more than $500. Pascack Hills does not offer this option directly. Ask your teacher or math supervisor Dr. Jessica Nuzzi for a recommendation and confirm that the school will accept the course before enrolling."
+            hint="On your board, open the class and set How you take it to Over the summer, so it counts before your next grade. These courses can be demanding and typically cost more than $500. Pascack Hills does not offer this option directly. Ask your teacher or math supervisor Dr. Jessica Nuzzi for a recommendation and confirm that the school will accept the course before enrolling."
           />
           <Row
             title="Pascack Period"

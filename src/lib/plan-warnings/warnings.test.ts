@@ -88,3 +88,23 @@ describe("hooks and messages", () => {
     }
   });
 });
+
+describe("special cases", () => {
+  it("a summer or outside class takes no period and does not count toward the year's minimum", () => {
+    const year = [...full(9, 6), ...full(10, 6), ...full(11, 6), ...full(12, 5)];
+    const packed = [...year, ...full(9, 3)];
+    expect(codes(computeWarnings(packed))).toContain("TOO_MANY_PERIODS");
+    expect(codes(computeWarnings([...year, ...full(9, 3, { specialCase: "SUMMER" })]))).not.toContain("TOO_MANY_PERIODS");
+    expect(codes(computeWarnings([...year, ...full(9, 3, { specialCase: "OUTSIDE" })]))).not.toContain("TOO_MANY_PERIODS");
+    expect(codes(computeWarnings([...year, ...full(9, 3, { specialCase: "OTHER" })]))).toContain("TOO_MANY_PERIODS");
+    const thin = computeWarnings([...full(9, 5), e({ specialCase: "SUMMER" })]);
+    expect(thin.find((x) => x.code === "YEAR_UNDER_MIN" && x.grade === 9)).toMatchObject({ have: 25 });
+  });
+  it("any special case quiets the grade warning, since the student already said it is unusual", () => {
+    const early = { gradeLevel: 9, gradesOffered: [10, 11, 12] };
+    expect(codes(computeWarnings([e(early)]))).toContain("GRADE_NOT_OFFERED");
+    for (const specialCase of ["SUMMER", "OUTSIDE", "OTHER"] as const) {
+      expect(codes(computeWarnings([e({ ...early, specialCase })]))).not.toContain("GRADE_NOT_OFFERED");
+    }
+  });
+});

@@ -109,6 +109,13 @@ enum EntrySource {
   STARTER
 }
 
+/// A class taken off the usual path. Set by the student, never verified here.
+enum SpecialCase {
+  SUMMER // over the summer after this grade
+  OUTSIDE // outside school during the year (online, another school)
+  OTHER // anything else a counselor has to confirm
+}
+
 enum PlanStatus {
   DRAFT
   SUBMITTED
@@ -138,6 +145,7 @@ enum TimelineKind {
   COURSE_SELECTION
   APPEAL_WINDOW
   APPEAL_DECISIONS
+  PLACEMENT_TEST
   OTHER
 }
 
@@ -150,6 +158,7 @@ enum Audience {
 enum EighthMath {
   ALGEBRA_I
   PRE_ALGEBRA
+  GEOMETRY
   UNSURE
 }
 
@@ -405,6 +414,10 @@ model Course {
   description        String     @default("") @db.Text
   prereqText         String?    @db.Text
   rules              Json?
+  /// The rule before the last change, kept for students already partway through. See src/lib/eligibility/versions.ts.
+  priorRules                Json?
+  /// Students graduating in this year or earlier keep `priorRules`.
+  priorRulesThroughGradYear Int?
   dualEnrollment     Boolean    @default(false)
   dualEnrollmentNote String?
   hasApExam          Boolean    @default(false)
@@ -529,6 +542,7 @@ model PlanEntry {
   credits          Decimal      @db.Decimal(4, 1)
   source           EntrySource  @default(MANUAL)
   overrideAppealId String?
+  specialCase      SpecialCase?
   note             String?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt

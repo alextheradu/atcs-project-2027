@@ -7,7 +7,7 @@ const optGrade = z.union([grade, z.literal(""), z.null()]).transform((v) => (v ?
 export const gradePickSchema = z.object({ grade: z.union([z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12)]) });
 
 export const currentBackgroundSchema = z.object({
-  eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "UNSURE"]),
+  eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "GEOMETRY", "UNSURE"]),
   eighthMathGrade: optGrade.optional(),
   languageStudied: z.enum(["chinese", "french", "italian", "spanish", "none"]).default("none"),
   languageLevel: z.number().int().min(1).max(5).nullable().optional(),
@@ -17,7 +17,7 @@ export const currentBackgroundSchema = z.object({
 export const incomingBackgroundSchema = z
   .object({
     interests: z.array(z.string().regex(/^[a-z-]{1,40}$/)).max(11),
-    eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "UNSURE"]),
+    eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "GEOMETRY", "UNSURE"]),
     eighthMathGrade: optGrade.optional(),
     scienceGrade: optGrade.optional(),
     englishGrade: optGrade.optional(),

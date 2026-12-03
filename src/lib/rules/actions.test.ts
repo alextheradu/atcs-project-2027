@@ -179,3 +179,38 @@ describe("edges", () => {
     expect((await actions.deleteEdge("../")).ok).toBe(false);
   });
 });
+
+describe("saveCourseRules and earlier requirements", () => {
+  const old = { type: "completed", courses: ["pre-algebra"] };
+  beforeEach(() => {
+    state.user = make("ADMIN");
+  });
+  const saved = () => fakeDb.course.update.mock.calls[0][0].data as { rules: unknown; priorRules?: unknown; priorRulesThroughGradYear?: number | null };
+
+  it("leaves the earlier rule alone when the caller says nothing about it", async () => {
+    fakeDb.course.findUnique.mockResolvedValue({ id: "c1", slug: "geometry", department: "MATH", rules: old, priorRules: null, priorRulesThroughGradYear: null });
+    expect(await actions.saveCourseRules({ courseId: "c1", rules: rule })).toEqual({ ok: true });
+    expect(saved()).not.toHaveProperty("priorRules");
+    expect(saved()).not.toHaveProperty("priorRulesThroughGradYear");
+  });
+  it("keeps the rule being replaced for the classes up to the cutoff", async () => {
+    fakeDb.course.findUnique.mockResolvedValue({ id: "c1", slug: "geometry", department: "MATH", rules: old, priorRules: null, priorRulesThroughGradYear: null });
+    await actions.saveCourseRules({ courseId: "c1", rules: rule, keepEarlierThrough: 2028 });
+    expect(saved()).toMatchObject({ rules: rule, priorRules: old, priorRulesThroughGradYear: 2028 });
+  });
+  it("a second edit moves the cutoff but never overwrites the original earlier rule", async () => {
+    const middle = { type: "completed", courses: ["math-8"] };
+    fakeDb.course.findUnique.mockResolvedValue({ id: "c1", slug: "geometry", department: "MATH", rules: middle, priorRules: old, priorRulesThroughGradYear: 2028 });
+    await actions.saveCourseRules({ courseId: "c1", rules: rule, keepEarlierThrough: 2029 });
+    expect(saved()).toMatchObject({ rules: rule, priorRules: old, priorRulesThroughGradYear: 2029 });
+  });
+  it("null drops the earlier rule so everyone is on the new one", async () => {
+    fakeDb.course.findUnique.mockResolvedValue({ id: "c1", slug: "geometry", department: "MATH", rules: old, priorRules: old, priorRulesThroughGradYear: 2028 });
+    await actions.saveCourseRules({ courseId: "c1", rules: rule, keepEarlierThrough: null });
+    expect(saved().priorRulesThroughGradYear).toBeNull();
+  });
+  it("rejects a cutoff that is not a plausible year", async () => {
+    expect(await actions.saveCourseRules({ courseId: "c1", rules: rule, keepEarlierThrough: 28 })).toMatchObject({ ok: false });
+    expect(fakeDb.course.update).not.toHaveBeenCalled();
+  });
+});

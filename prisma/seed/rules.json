@@ -981,6 +981,23 @@
           "type": "any",
           "rules": [
             {
+              "type": "gradeLevel",
+              "in": [
+                10,
+                11,
+                12
+              ]
+            },
+            {
+              "type": "manual",
+              "label": "9th grade is by placement. Ask the computer science teacher or supervisor"
+            }
+          ]
+        },
+        {
+          "type": "any",
+          "rules": [
+            {
               "type": "all",
               "rules": [
                 {

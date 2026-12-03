@@ -19,9 +19,11 @@ const best = (states: NodeState[]): NodeState => states.reduce((a, b) => (RANK[b
 type Standing = "done" | "failed" | "pending" | "late";
 
 /** Where one entry stands relative to the course being checked. */
-function standing(t: TakenCourse, level: number): Standing {
+function standing(t: TakenCourse, ctx: EvalContext): Standing {
   if (t.status === "COMPLETED") return t.grade && !isPassing(t.grade) ? "failed" : "done";
-  return t.gradeLevel < level ? "pending" : "late";
+  // A summer class comes after the whole school year it follows.
+  const before = ctx.summer ? t.gradeLevel <= ctx.gradeLevel : t.gradeLevel < ctx.gradeLevel;
+  return before ? "pending" : "late";
 }
 
 /** "an A", "an F", "a B+": the article that goes before a letter grade. */
@@ -53,7 +55,7 @@ function nearMiss(ctx: EvalContext, required: string[]): TakenCourse | undefined
 
 function evalCompleted(rule: Extract<LeafRule, { type: "completed" }>, ctx: EvalContext): LeafResult {
   const hits = ctx.taken.filter((t) => rule.courses.includes(t.slug));
-  const marks = hits.map((t) => ({ t, s: standing(t, ctx.gradeLevel) }));
+  const marks = hits.map((t) => ({ t, s: standing(t, ctx) }));
   const names = listNames(ctx, rule.courses);
   const done = marks.find((m) => m.s === "done");
   if (done) return result(rule, "met", `Completed ${nameOf(ctx, done.t.slug)}.`, true);
@@ -77,7 +79,7 @@ function evalMinGrade(rule: Extract<LeafRule, { type: "minGrade" }>, ctx: EvalCo
   const approx = rule.basis === "initialAverage" ? " The school looks at your first tests and quizzes, so your final grade is only an estimate." : "";
   const marks = ctx.taken
     .filter((t) => rule.courses.includes(t.slug))
-    .map((t) => ({ t, s: standing(t, ctx.gradeLevel) }));
+    .map((t) => ({ t, s: standing(t, ctx) }));
 
   let lowest: { t: TakenCourse } | null = null;
   let noGrade: TakenCourse | null = null;
@@ -135,18 +137,31 @@ function evalCoreq(rule: Extract<LeafRule, { type: "coreq" }>, ctx: EvalContext)
   return result(rule, "unmet", `Take ${names} in grade ${ctx.gradeLevel} too, or finish it first.`, true);
 }
 
-const EIGHTH: Record<string, string> = { ALGEBRA_I: "Algebra I", PRE_ALGEBRA: "Pre-Algebra" };
+const EIGHTH: Record<string, string> = { ALGEBRA_I: "Algebra I", PRE_ALGEBRA: "Pre-Algebra", GEOMETRY: "Geometry" };
+
+/**
+ * High school classes a student who took Geometry in 8th grade has already covered in middle school.
+ * The Program of Studies only charts the Algebra I and Pre-Algebra starts (p. 36), so a requirement on one
+ * of these is never failed for that student. A person decides.
+ */
+const COVERED_BY_EIGHTH_GEOMETRY = new Set(["algebra-i", "algebra-i-enhanced", "geometry", "geometry-enhanced", "honors-geometry"]);
+const EIGHTH_GEOMETRY_NOTE = "You took Geometry in 8th grade. The Program of Studies does not chart that path, so your math supervisor decides whether it counts here.";
 
 function evalPrior(rule: Extract<LeafRule, { type: "priorCoursework" }>, ctx: EvalContext): LeafResult {
   const have = ctx.prior?.eighthMath;
   if (!have || have === "UNSURE") {
     return result(rule, "missing", "Add your 8th grade math to check this.", true);
   }
+  if (have === "GEOMETRY" && rule.value === "ALGEBRA_I") {
+    // Algebra I came before 8th grade Geometry. Its grade is not on file, so a grade check goes to a person.
+    if (rule.minGrade) return { rule, state: "manual", appealable: true, message: EIGHTH_GEOMETRY_NOTE };
+    return result(rule, "met", "Took Algebra I before 8th grade Geometry.", true);
+  }
   if (rule.value && have !== rule.value) {
     // Your 8th grade course cannot change, so a mismatch reads as a skipped step, like a missing course.
     return result(rule, "unmet", `This needs 8th grade ${EIGHTH[rule.value]}. You took ${EIGHTH[have]}.`, false);
   }
-  const label = `8th grade ${rule.value ? EIGHTH[rule.value] : "math"}`;
+  const label = `8th grade ${rule.value ? EIGHTH[rule.value] : have === "GEOMETRY" ? "Geometry" : "math"}`;
   if (rule.minGrade) {
     const g = ctx.prior?.eighthMathGrade;
     if (!g) return result(rule, "missing", `Add your ${label} grade to check this.`, true);
@@ -158,6 +173,18 @@ function evalPrior(rule: Extract<LeafRule, { type: "priorCoursework" }>, ctx: Ev
 }
 
 export function evaluateLeaf(rule: LeafRule, ctx: EvalContext): LeafResult {
+  const leaf = evaluateOwn(rule, ctx);
+  if (
+    leaf.state === "unmet" && ctx.prior?.eighthMath === "GEOMETRY" &&
+    (rule.type === "completed" || rule.type === "minGrade" || rule.type === "coreq") &&
+    rule.courses.some((c) => COVERED_BY_EIGHTH_GEOMETRY.has(c))
+  ) {
+    return { rule, state: "manual", appealable: true, message: EIGHTH_GEOMETRY_NOTE };
+  }
+  return leaf;
+}
+
+function evaluateOwn(rule: LeafRule, ctx: EvalContext): LeafResult {
   switch (rule.type) {
     case "completed":
       return evalCompleted(rule, ctx);
@@ -168,7 +195,8 @@ export function evaluateLeaf(rule: LeafRule, ctx: EvalContext): LeafResult {
     case "priorCoursework":
       return evalPrior(rule, ctx);
     case "gradeLevel":
-      return rule.in.includes(ctx.gradeLevel)
+      // Over the summer a student is between two grades, so either one counts.
+      return rule.in.includes(ctx.gradeLevel) || (ctx.summer && rule.in.includes(ctx.gradeLevel + 1))
         ? result(rule, "met", `Grade ${ctx.gradeLevel} is allowed.`, false)
         : result(rule, "unmet", `Only for grade ${rule.in.join(", ")}.`, false);
     case "manual":

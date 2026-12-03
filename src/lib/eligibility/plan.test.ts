@@ -29,6 +29,20 @@ describe("evaluatePlan", () => {
     expect(r.get("calculus")?.status).toBe("NOT_ELIGIBLE_LOCKED");
   });
 
+  it("a summer class can follow a class from the school year before it, and lead into the next year", () => {
+    const algebra = mk("algebra-i", 9, null);
+    const geometry = mk("geometry", 9, { type: "completed", courses: ["algebra-i"] });
+    const algebra2 = mk("algebra-ii", 10, { type: "all", rules: [{ type: "completed", courses: ["geometry"] }, { type: "gradeLevel", in: [10, 11, 12] }] });
+    // In the same school year, Geometry would come before Algebra I is finished.
+    expect(evaluatePlan([algebra, geometry]).get("geometry")?.status).toBe("NOT_ELIGIBLE_LOCKED");
+    const summer = evaluatePlan([algebra, { ...geometry, summer: true }, algebra2]);
+    expect(summer.get("geometry")?.status).toBe("ELIGIBLE");
+    expect(summer.get("algebra-ii")?.status).toBe("ELIGIBLE");
+    // A class listed for 10th grade is in reach the summer before it.
+    expect(evaluatePlan([{ ...mk("x", 9, { type: "gradeLevel", in: [10] }), summer: true }]).get("x")?.status).toBe("ELIGIBLE");
+    expect(evaluatePlan([mk("x", 9, { type: "gradeLevel", in: [10] })]).get("x")?.status).toBe("NOT_ELIGIBLE_LOCKED");
+  });
+
   it("an approved appeal on the entry overrides the miss", () => {
     const r = evaluatePlan([{ ...calc, approvedAppeal: true }]);
     expect(r.get("calculus")?.viaAppeal).toBe(true);

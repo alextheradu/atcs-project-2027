@@ -90,7 +90,7 @@ export async function clonePlan(planId: unknown): Promise<ActionResult<{ id: str
       await tx.planEntry.createMany({
         data: source.entries.map((e) => ({
           planId: created.id, courseId: e.courseId, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade,
-          credits: e.credits, source: e.source, note: e.note,
+          credits: e.credits, source: e.source, note: e.note, specialCase: e.specialCase,
         })),
       });
     }
@@ -257,6 +257,7 @@ export async function updateEntry(input: unknown): Promise<ActionResult> {
   if (status !== "COMPLETED") data.grade = null;
   else if (p.data.grade !== undefined) data.grade = p.data.grade;
   if (p.data.credits !== undefined) data.credits = p.data.credits;
+  if (p.data.specialCase !== undefined) data.specialCase = p.data.specialCase;
 
   await db.planEntry.update({ where: { id: entry.id }, data });
   refresh(entry.planId);

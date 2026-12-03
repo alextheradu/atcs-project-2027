@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Board } from "@/components/board/board";
 import { StarterNote, StudentNotes, UnreadNotes } from "@/components/board/notes";
 import { StartBoard } from "@/components/board/start-board";
+import { PlacementTests } from "@/components/board/placement-tests";
 import { SpecialCases } from "@/components/board/special-cases";
 import { ReviewPanel } from "@/components/plan-review/review-panel";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,12 +21,18 @@ import { loadWorkload } from "@/lib/recommend/load";
 import { getGraduationConfig } from "@/lib/requirements/config";
 import { cn } from "@/lib/utils";
 
-function BoardTabs({ specialCases = false }: { specialCases?: boolean }) {
+type BoardView = "plan" | "special-cases" | "placement-tests";
+
+/** Placement tests are for students who have not started 9th grade. Admins see every student page. */
+const seesPlacementTests = (role: string) => role === "INCOMING" || role === "ADMIN";
+
+function BoardTabs({ view = "plan", role }: { view?: BoardView; role: string }) {
   return (
-    <nav aria-label="Board view" className="mb-6 flex gap-1">
+    <nav aria-label="Board view" className="mb-6 flex flex-wrap gap-1">
       {[
-        { href: "/board", label: "Plan", active: !specialCases },
-        { href: "/board?view=special-cases", label: "Special cases", active: specialCases },
+        { href: "/board", label: "Plan", active: view === "plan" },
+        ...(seesPlacementTests(role) ? [{ href: "/board?view=placement-tests", label: "Placement tests", active: view === "placement-tests" }] : []),
+        { href: "/board?view=special-cases", label: "Special cases", active: view === "special-cases" },
       ].map(({ href, label, active }) => (
         <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn(
           "flex h-9 items-center rounded-full px-4 text-[14px] transition-colors",
@@ -52,11 +59,22 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     </ul>
   );
 
+  if (view === "placement-tests" && seesPlacementTests(user.role)) {
+    return (
+      <div>
+        <h1 className="mb-4 text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">My board</h1>
+        <BoardTabs view="placement-tests" role={user.role} />
+        {notes}
+        <PlacementTests userId={user.id} />
+      </div>
+    );
+  }
+
   if (view === "special-cases") {
     return (
       <div>
         <h1 className="mb-4 text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">My board</h1>
-        <BoardTabs specialCases />
+        <BoardTabs view="special-cases" role={user.role} />
         {notes}
         <SpecialCases studentName={user.name} />
       </div>
@@ -70,7 +88,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     return (
       <div>
         <h1 className="mb-4 text-[28px] font-bold leading-[1.15] tracking-[-0.025em]">My board</h1>
-        <BoardTabs />
+        <BoardTabs role={user.role} />
         {notes}
         <EmptyState
           title="Your board is empty"
@@ -82,7 +100,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   }
 
   const [courses, interests, config, profile, guidanceConfig, comments, workload, commented] = await Promise.all([
-    loadPickerCourses(),
+    loadPickerCourses(data.plan.gradYear),
     db.interestTag.findMany({ orderBy: { label: "asc" }, select: { slug: true, label: true } }),
     getGraduationConfig(),
     db.studentProfile.findUnique({
@@ -127,7 +145,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         }}
         commented={commented.flatMap((c) => (c.entryId ? [c.entryId] : []))}
         currentGrade={profile?.currentGrade ?? null}
-        navigation={<BoardTabs />}
+        navigation={<BoardTabs role={user.role} />}
         guidance={{ config: guidanceConfig, intendedMajor: profile?.intendedMajor ?? null }}
         tour={tour === "1"}
         footer={<ReviewPanel planId={plan.id} status={plan.status} isOwner canReview={false} comments={comments} entries={entries.map((e) => ({ id: e.id, name: e.name }))} />}

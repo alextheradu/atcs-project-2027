@@ -5,7 +5,7 @@ import { Check, X } from "lucide-react";
 import { rowFor } from "@/lib/board";
 import { formatCredits } from "@/lib/credits";
 import { PARTNER_LABEL, displayStatus, type EvalResult } from "@/lib/eligibility";
-import type { PlanWarning } from "@/lib/plan-warnings";
+import { SPECIAL_CASE_LABEL, type PlanWarning } from "@/lib/plan-warnings";
 import { gradeLabel, type EntryView } from "@/lib/plans/view";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ export function tileFlag(entry: EntryView, result?: EvalResult, warnings: PlanWa
     const s = displayStatus(result);
     return { tone: s.tone, text: s.label, reason: result.summary };
   }
-  if (entry.gradesOffered.length > 0 && !entry.gradesOffered.includes(entry.gradeLevel)) {
+  if (!entry.specialCase && entry.gradesOffered.length > 0 && !entry.gradesOffered.includes(entry.gradeLevel)) {
     return { tone: "warning", text: `Not offered in ${entry.gradeLevel}th grade` };
   }
   if (result?.missing[0]) return { tone: "note", text: result.missing[0] };
@@ -35,9 +35,9 @@ export function tileFlag(entry: EntryView, result?: EvalResult, warnings: PlanWa
 }
 
 function statusText(e: EntryView): string | null {
-  if (e.status === "COMPLETED") return gradeLabel(e.grade) ? `Done, ${gradeLabel(e.grade)}` : "Done";
-  if (e.status === "IN_PROGRESS") return "Taking now";
-  return null;
+  const how = e.specialCase ? SPECIAL_CASE_LABEL[e.specialCase] : null;
+  const state = e.status === "COMPLETED" ? (gradeLabel(e.grade) ? `Done, ${gradeLabel(e.grade)}` : "Done") : e.status === "IN_PROGRESS" ? "Taking now" : null;
+  return state && how ? `${state}, ${how.toLowerCase()}` : (state ?? how);
 }
 
 export function TileBody({ entry, result, warnings }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[] }) {

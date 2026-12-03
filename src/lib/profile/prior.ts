@@ -10,7 +10,7 @@ type Result = { ok: true } | { ok: false; error: string };
 
 const grade = z.enum(["A_PLUS", "A", "A_MINUS", "B_PLUS", "B", "B_MINUS", "C_PLUS", "C", "C_MINUS", "D_PLUS", "D", "F", "PASS"]);
 const priorSchema = z.object({
-  eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "UNSURE"]),
+  eighthMath: z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "GEOMETRY", "UNSURE"]),
   eighthMathGrade: z.union([grade, z.literal(""), z.null()]).optional().transform((v) => (v ? v : null)),
 });
 

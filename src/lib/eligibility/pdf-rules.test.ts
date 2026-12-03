@@ -146,6 +146,13 @@ describe("computer science (p35-36)", () => {
     expect(r.status).toBe("ELIGIBLE");
     expect(r.summary).toBe("Recommendation of teacher and supervisor");
   });
+  it("Honors CS in 9th grade is by placement, and later grades need no placement note", () => {
+    const ninth = run("honors-computer-science", 9, [plan("introduction-to-computer-science-and-app-development", 9)]);
+    expect(ninth.status).toBe("ELIGIBLE");
+    expect(ninth.notes.some((n) => n.startsWith("9th grade is by placement"))).toBe(true);
+    const tenth = run("honors-computer-science", 10, [done("introduction-to-computer-science-and-app-development", "B")]);
+    expect(tenth.notes.some((n) => n.startsWith("9th grade is by placement"))).toBe(false);
+  });
   it("AP CS A needs Honors CS, and Advanced Topics needs AP CS A", () => {
     expect(run("ap-computer-science-a", 11, []).status).toBe("NOT_ELIGIBLE_LOCKED");
     expect(run("ap-computer-science-a", 11, [done("honors-computer-science", "A", 10)]).status).toBe("ELIGIBLE");

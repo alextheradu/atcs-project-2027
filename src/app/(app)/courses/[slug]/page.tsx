@@ -20,7 +20,8 @@ import { ROWS, rowFor } from "@/lib/board";
 import { DEPT_LABEL, KIND_LABEL, LEVEL_LABEL, fmtCredits } from "@/lib/catalog/labels";
 import { TEACHER_ASSISTANT_CREDITS, TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
 import { db } from "@/lib/db";
-import { canTakeAnswer, courseFit, parseRule, ruleSlugs, waysIn, type PlanCourse } from "@/lib/eligibility";
+import { an, canTakeAnswer, courseFit, gradeNeeded, gradeText, onEarlierRules, parseRule, ruleSlugs, rulesFor, waysIn, type PlanCourse } from "@/lib/eligibility";
+import { levelRulesFor } from "@/lib/pathways/maps";
 import { studentGrade } from "@/lib/pathways";
 import { boardPlanId } from "@/lib/plans/load";
 import { isEditable } from "@/lib/plans/schemas";
@@ -47,7 +48,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       requirements: true,
       interests: true,
       edgesTo: { include: { from: { select: { slug: true, name: true, archived: true } } } },
-      edgesFrom: { include: { to: { select: { slug: true, name: true, archived: true } } } },
+      edgesFrom: { include: { to: { select: { slug: true, name: true, archived: true, rules: true, priorRules: true, priorRulesThroughGradYear: true } } } },
     },
   });
   if (!course || (course.archived && user.role !== "COUNSELOR" && user.role !== "ADMIN")) notFound();
@@ -55,7 +56,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const student = canUseStudentWorkspace(user.role);
 
   // Check the class against the student's Board. Staff have no Board, so they see the requirement text only.
-  const rules = parseRule(course.rules);
+  // A student who was already partway through when the requirements changed keeps the earlier ones.
+  const gradYear = student ? ((await db.studentProfile.findUnique({ where: { userId: user.id }, select: { gradYear: true } }))?.gradYear ?? null) : null;
+  const earlier = onEarlierRules(course, gradYear);
+  const rules = parseRule(rulesFor(course, gradYear));
   const planId = student ? await boardPlanId(user.id) : null;
   const plan = planId
     ? await db.plan.findUnique({ where: { id: planId }, include: { entries: { include: { course: { select: { slug: true, name: true } } } } } })
@@ -75,7 +79,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
     : null;
   const approved = appeal?.status === "APPROVED";
   // Every class gets an answer once there is a Board; a class with no listed rule is checked by grade alone.
-  const fits = plan ? courseFit({ slug: course.slug, gradesOffered: course.gradesOffered, rules, prereqText: course.prereqText }, placements, { prior: profile ?? {}, names, approved }) : [];
+  const fits = plan ? courseFit({ slug: course.slug, gradesOffered: course.gradesOffered, rules, prereqText: earlier ? null : course.prereqText }, placements, { prior: profile ?? {}, names, approved }) : [];
   const onBoard = plan?.entries.find((e) => e.courseId === course.id);
   // Agree with the Board: a class you took is not judged again, and a planned one is judged in the grade it sits in.
   const taken = onBoard && onBoard.status !== "PLANNED" ? onBoard.status : undefined;
@@ -100,7 +104,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const tags = course.requirements.map((r) => ({ kind: r.kind as RequirementKind, credits: Number(r.credits), provisional: r.provisional }));
   const row = ROWS.find((r) => r.key === rowFor(tags, course.department))!;
   const leadsFrom = course.edgesTo.filter((e) => !e.from.archived);
-  const leadsTo = course.edgesFrom.filter((e) => !e.to.archived);
+  // The grade each next class asks for in this one, read from that class's own rule.
+  const leadsTo = course.edgesFrom.filter((e) => !e.to.archived).map((e) => ({ ...e, need: gradeNeeded(parseRule(rulesFor(e.to, gradYear)), course.slug) }));
+  const estimated = leadsTo.some((e) => e.need?.basis === "initialAverage");
+  const levelRules = levelRulesFor(course.slug, course.level);
 
   return (
     <article>
@@ -167,13 +174,18 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         <div className="space-y-8">
           {course.description && <p className="max-w-[65ch] text-[15px] leading-relaxed">{course.description}</p>}
 
-          {(course.prereqText || rules) && (
+          {(course.prereqText || rules || earlier) && (
             <section>
               <div className="mb-2 flex items-center gap-1.5">
                 <h2 className="eyebrow">What it takes</h2>
                 <Hint label="About these requirements">From the Program of Studies. The school decides placement. {HINTS.pathways}</Hint>
               </div>
-              {course.prereqText ? (
+              {earlier && (
+                <p className="soft mb-2 max-w-[65ch] px-4 py-2.5 text-[15px] leading-relaxed">
+                  The requirements for this class changed. You started under the earlier ones, so those still apply to you{course.priorRulesThroughGradYear ? `, like everyone graduating in ${course.priorRulesThroughGradYear} or earlier` : ""}.
+                </p>
+              )}
+              {course.prereqText && !earlier ? (
                 <ul className="flex max-w-[65ch] flex-col gap-0.5">
                   {prereqLines(course.prereqText).map((line) => (
                     <li key={line.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
@@ -183,7 +195,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   ))}
                 </ul>
               ) : (
-                <p className="max-w-[65ch] text-[15px] leading-relaxed">{rules ? describeRule(rules, names) : null}</p>
+                <p className="max-w-[65ch] text-[15px] leading-relaxed">{rules ? describeRule(rules, names) : earlier ? "No requirement was listed before the change." : null}</p>
               )}
             </section>
           )}
@@ -214,11 +226,40 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   <div>
                     <p className="mb-1.5 text-sm text-muted">Leads to</p>
                     <ul className="space-y-1">
-                      {leadsTo.map((e) => <li key={e.id}><Link href={`/courses/${e.to.slug}`} className="text-[15px] font-medium text-accent-ink hover:underline">{e.to.name}</Link></li>)}
+                      {leadsTo.map((e) => (
+                        <li key={e.id} className="text-[15px]">
+                          <Link href={`/courses/${e.to.slug}`} className="font-medium text-accent-ink hover:underline">{e.to.name}</Link>
+                          {e.need && <span className="text-muted">, with {an(gradeText(e.need.grade))} or higher here</span>}
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 )}
               </div>
+            </section>
+          )}
+
+          {(levelRules.length > 0 || leadsTo.some((e) => e.need)) && (
+            <section>
+              <div className="mb-2 flex items-center gap-1.5">
+                <h2 className="eyebrow">Grades you need</h2>
+                <Hint label="About these grades">
+                  From the Program of Studies. A grade gets you considered, and the school still decides placement.
+                  {estimated && " Math looks at your first tests and quizzes, so your final grade is only an estimate."}
+                </Hint>
+              </div>
+              {levelRules.length > 0 ? (
+                <ul className="flex max-w-[65ch] flex-col gap-0.5">
+                  {levelRules.map((r) => (
+                    <li key={r.text} className="soft px-4 py-2.5 text-[15px] leading-relaxed">
+                      <span className="block text-[13px] text-muted">{r.about === "stay" ? "To stay at your level" : "To move up a level"}</span>
+                      {r.text} <span className="num whitespace-nowrap text-[13px] text-muted">p. {r.page}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="max-w-[65ch] text-[15px] text-muted">The grade each next class asks for is listed beside it under Leads to.</p>
+              )}
             </section>
           )}
 

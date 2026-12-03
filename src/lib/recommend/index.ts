@@ -159,6 +159,7 @@ function coreSlugs(): Set<string> {
 export function mathStart(prior: StudentPrior | undefined, slugs: string[]): MathStart | null {
   if (prior?.eighthMath === "ALGEBRA_I") return "algebra";
   if (prior?.eighthMath === "PRE_ALGEBRA") return "prealgebra";
+  if (prior?.eighthMath === "GEOMETRY") return "geometry";
   const on = (start: MathStart) => new Set(pathMap("math", { start }).cells.flatMap((c) => c.slugs));
   const a = on("algebra");
   const p = on("prealgebra");

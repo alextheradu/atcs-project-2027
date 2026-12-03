@@ -237,6 +237,26 @@ describe("priorCoursework and gradeLevel", () => {
     expect(evaluate(any, ctx(9, [], { prior: { eighthMath: "PRE_ALGEBRA", eighthMathGrade: "D" } })).status).toBe("ELIGIBLE");
     expect(evaluate(any, ctx(9, [], { prior: { eighthMath: "PRE_ALGEBRA", eighthMathGrade: "F" } })).status).toBe("NOT_ELIGIBLE_APPEALABLE");
   });
+  it("hands 8th grade Geometry to a person instead of guessing", () => {
+    const geo = { prior: { eighthMath: "GEOMETRY" as const, eighthMathGrade: "A" as const } };
+    // Algebra I came earlier: the course counts, its grade is not on file.
+    expect(evaluate({ type: "priorCoursework", field: "eighthMath", value: "ALGEBRA_I" }, ctx(9, [], geo)).leaves[0].state).toBe("met");
+    const graded = evaluate(algI, ctx(9, [], geo));
+    expect(graded.status).toBe("ELIGIBLE");
+    expect(graded.notes[0]).toContain("Geometry in 8th grade");
+    // A high school Geometry or Algebra I requirement is a note, never a lock.
+    const needsGeometry: Rule = { type: "minGrade", courses: ["geometry-enhanced"], grade: "A", basis: "initialAverage" };
+    expect(evaluate(needsGeometry, ctx(9, [], geo)).status).toBe("ELIGIBLE");
+    expect(evaluate(needsGeometry, ctx(9, [], geo)).leaves[0].state).toBe("manual");
+    expect(evaluate(needsGeometry, ctx(9, [], { prior: { eighthMath: "ALGEBRA_I" } })).status).toBe("NOT_ELIGIBLE_LOCKED");
+    // Everything else is checked as usual.
+    expect(evaluate({ type: "completed", courses: ["pre-calculus"] }, ctx(10, [], geo)).status).toBe("NOT_ELIGIBLE_LOCKED");
+    expect(evaluate({ type: "priorCoursework", field: "eighthMath", value: "PRE_ALGEBRA" }, ctx(9, [], geo)).status).toBe("NOT_ELIGIBLE_LOCKED");
+    // "Any 8th grade math" uses the Geometry grade.
+    const anyMath: Rule = { type: "priorCoursework", field: "eighthMath", minGrade: "B_MINUS" };
+    expect(evaluate(anyMath, ctx(9, [], geo)).leaves[0].message).toBe("Took 8th grade Geometry.");
+    expect(evaluate(anyMath, ctx(9, [], { prior: { eighthMath: "GEOMETRY", eighthMathGrade: "C" } })).status).toBe("NOT_ELIGIBLE_APPEALABLE");
+  });
   it("locks a course outside its grade levels", () => {
     const g: Rule = { type: "gradeLevel", in: [10, 11, 12] };
     expect(evaluate(g, ctx(10)).status).toBe("ELIGIBLE");

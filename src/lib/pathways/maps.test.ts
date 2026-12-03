@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { LANGUAGES, SUBJECTS, allMaps, mapSlugs, pathMap, pathwayQuerySchema, pruneMap, type MapCell, type PathMap } from "./maps";
+import { LANGUAGES, SUBJECTS, allMaps, levelRulesFor, mapSlugs, pathMap, pathwayQuerySchema, pruneMap, type MapCell, type PathMap } from "./maps";
 import { COMPACT, SIZE, layoutMap } from "./layout";
 
 const courses = JSON.parse(readFileSync(path.resolve("prisma/seed/courses.json"), "utf8")) as { slug: string }[];
@@ -64,11 +64,41 @@ describe("pathway maps", () => {
   });
 });
 
+describe("levelRulesFor", () => {
+  it("gives a class the stay and move-up grades for its own level, once each", () => {
+    const honors = levelRulesFor("honors-geometry", "HONORS");
+    expect(honors.map((r) => r.about)).toEqual(["stay"]);
+    expect(honors[0].text).toContain("B average");
+    // Geometry Enhanced is on both school charts: stay in Enhanced, or move up to Honors.
+    const enhanced = levelRulesFor("geometry-enhanced", "ENHANCED");
+    expect(new Set(enhanced.map((r) => r.text)).size).toBe(enhanced.length);
+    expect(enhanced.map((r) => r.about).sort()).toEqual(["stay", "up"]);
+    expect(enhanced.some((r) => r.text.includes("Honors, keep"))).toBe(false);
+    expect(levelRulesFor("geometry", "CP").map((r) => r.about)).toEqual(["up"]);
+  });
+  it("is empty for a class on no map, a middle school class, and where the school names no grade", () => {
+    expect(levelRulesFor("ceramics-and-sculpture-i", "CP")).toEqual([]);
+    expect(levelRulesFor("algebra-i-8th-grade", "MIDDLE_SCHOOL")).toEqual([]);
+    expect(levelRulesFor("honors-computer-science", "HONORS")).toEqual([]);
+  });
+  it("every subject with graded levels says what it takes to stay and to move up, and for which level", () => {
+    for (const key of ["math-algebra", "math-prealgebra", "science", "english", "social"]) {
+      const rules = allMaps().find((m) => m.key === key)!.rules.filter((r) => r.about);
+      expect(rules.map((r) => r.about), key).toContain("stay");
+      expect(rules.map((r) => r.about), key).toContain("up");
+      for (const r of rules) expect(r.levels?.length, r.text).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe("pathMap", () => {
   it("starts math from Algebra I unless asked for Pre-Algebra", () => {
     expect(mapSlugs(pathMap("math", {}))).toContain("algebra-i-8th-grade");
     expect(mapSlugs(pathMap("math", { start: "prealgebra" }))).toContain("pre-algebra-8th-grade");
     expect(mapSlugs(pathMap("math", { start: "prealgebra" }))).not.toContain("honors-geometry");
+    const geometry = mapSlugs(pathMap("math", { start: "geometry" }));
+    expect(geometry).toContain("geometry-8th-grade");
+    expect(geometry).not.toContain("honors-geometry");
   });
 
   it("shows one language at a time, Spanish first", () => {
