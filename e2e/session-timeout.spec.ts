@@ -9,14 +9,33 @@ async function signIn(page: Page, suffix: string) {
   return email;
 }
 
-test("refreshing keeps you signed in, while opening a new tab requires signing in again", async ({ page, context }) => {
-  await signIn(page, "new-tab");
+async function enableSignOutOnLeave(page: Page, timeoutMinutes?: string) {
+  await page.goto("/settings?tab=security");
+  await page.getByRole("checkbox", { name: "Sign out when you leave", exact: true }).check();
+  if (timeoutMinutes !== undefined) {
+    await page.getByRole("combobox", { name: "Time out after inactivity", exact: true }).selectOption(timeoutMinutes);
+  }
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+}
+
+test("by default new tabs stay signed in; enabling Sign out when you leave ends the session on new tabs", async ({ page, context }) => {
+  await signIn(page, "security-toggle");
   await page.goto("/board");
   await expect(page).toHaveURL(/\/board/);
 
+  // Default: signOutOnLeave is off, so another tab stays signed in.
+  const tabWhileOff = await context.newPage();
+  await tabWhileOff.goto("/board");
+  await hydrated(tabWhileOff);
+  await expect(tabWhileOff).toHaveURL(/\/board/);
+  await tabWhileOff.close();
+
+  await enableSignOutOnLeave(page);
+
   // Refreshing the current tab keeps the user signed in.
   await page.reload();
-  await expect(page).toHaveURL(/\/board/);
+  await expect(page).toHaveURL(/\/settings\?tab=security/);
 
   // Returning to "/" in a new tab does not auto-sign-in and shows the calm notice.
   const tab2 = await context.newPage();
@@ -27,8 +46,9 @@ test("refreshing keeps you signed in, while opening a new tab requires signing i
   await tab2.close();
 });
 
-test("opening a signed-in route in a new tab ends the session and sends you to sign in", async ({ page, context }) => {
+test("when Sign out when you leave is on, opening a signed-in route in a new tab ends the session", async ({ page, context }) => {
   await signIn(page, "new-tab-board");
+  await enableSignOutOnLeave(page);
   await page.goto("/board");
   await expect(page).toHaveURL(/\/board/);
   await page.close();
@@ -42,8 +62,9 @@ test("opening a signed-in route in a new tab ends the session and sends you to s
   await tab2.close();
 });
 
-test("navigating away to another site and returning via Back requires signing in again", async ({ page }) => {
+test("when Sign out when you leave is on, leaving to another site and returning via Back requires signing in again", async ({ page }) => {
   await signIn(page, "leave-back");
+  await enableSignOutOnLeave(page);
   await page.goto("/board");
   await expect(page).toHaveURL(/\/board/);
 
@@ -61,14 +82,19 @@ test("navigating away to another site and returning via Back requires signing in
   await expect(page.getByText("You left the page, so your session ended. Sign in again to continue.")).toBeVisible();
 });
 
-test("idle timeout warns first, lets you stay signed in, and signs out if ignored", async ({ page }) => {
-  await page.clock.install();
+test("configured inactivity timeout warns first, lets you stay signed in, and signs out if ignored", async ({ page }) => {
   await signIn(page, "idle");
+  await page.goto("/settings?tab=security");
+  await page.getByRole("combobox", { name: "Time out after inactivity", exact: true }).selectOption("5");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+
+  await page.clock.install();
   await page.goto("/board");
   await expect(page).toHaveURL(/\/board/);
 
-  // 14 minutes 5 seconds of inactivity shows the warning dialog.
-  await page.clock.fastForward("14:05");
+  // 4 minutes 5 seconds of inactivity (with 5-minute timeout) shows the warning dialog.
+  await page.clock.fastForward("04:05");
   const warning = page.getByRole("dialog", { name: "Still there?" });
   await expect(warning).toBeVisible();
 
@@ -76,8 +102,8 @@ test("idle timeout warns first, lets you stay signed in, and signs out if ignore
   await expect(warning).toBeHidden();
   await expect(page).toHaveURL(/\/board/);
 
-  // Ignoring the timeout past 15 minutes ends the session cleanly.
-  await page.clock.fastForward("15:05");
+  // Ignoring the timeout past 5 minutes ends the session cleanly.
+  await page.clock.fastForward("05:05");
   await page.waitForURL((url) => url.pathname === "/" && url.searchParams.get("reason") === "timeout");
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByText("Signed out after being away. Sign in again to continue.")).toBeVisible();

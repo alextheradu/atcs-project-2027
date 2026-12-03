@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { DraftProvider } from "@/components/draft-state";
 import { SessionGuard } from "@/components/session-guard";
-import { getCurrentSession } from "@/lib/auth";
+import { getCurrentSession, getUserSecurityPrefs } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { homeFor, menuFor, navFor } from "@/lib/nav";
 import { db } from "@/lib/db";
@@ -13,6 +13,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const [user, session] = await Promise.all([requirePageUser(), getCurrentSession()]);
   if (!session) redirect("/");
   if (await needsOnboarding(user)) redirect("/onboarding");
+  const security = await getUserSecurityPrefs(user.id);
   const nav = navFor(user.role);
   const has = (href: string) => nav.some((n) => n.href === href);
   const open = { in: ["SUBMITTED", "UNDER_REVIEW"] as ("SUBMITTED" | "UNDER_REVIEW")[] };
@@ -34,7 +35,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       user={{ name: user.name, email: user.email, role: user.role }}
     >
       <DraftProvider userId={user.id}>
-        <SessionGuard sessionId={session.id} />
+        <SessionGuard sessionId={session.id} signOutOnLeave={security.signOutOnLeave} timeoutMinutes={security.sessionTimeoutMinutes} />
         {children}
       </DraftProvider>
     </AppShell>

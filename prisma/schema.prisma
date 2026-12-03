@@ -218,9 +218,11 @@ model User {
   image            String?
   role             Role         @default(STUDENT)
   departments      Department[] // supervisors only
-  ageConfirmed13At DateTime?
-  onboardedAt      DateTime?
-  createdAt        DateTime     @default(now())
+  ageConfirmed13At      DateTime?
+  onboardedAt           DateTime?
+  signOutOnLeave        Boolean      @default(false)
+  sessionTimeoutMinutes Int          @default(15)
+  createdAt             DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
   accounts          Account[]

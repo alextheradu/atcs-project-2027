@@ -4,10 +4,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AGE_COOKIE, AGE_TTL_MS, signAge, verifyAge } from "@/lib/age-gate";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { signIn, signOut, requireUser } from "@/lib/auth";
 import { SESSION_COOKIES, currentSession } from "@/lib/auth/current-session";
 import { LINK_INTENT_COOKIE, LINK_INTENT_TTL_MS, signLinkIntent } from "@/lib/auth/link-intent";
-import { OAUTH_RETURN_COOKIE, TAB_CLAIMED_COOKIE } from "@/lib/auth/tab-session";
+import { OAUTH_RETURN_COOKIE, TAB_CLAIMED_COOKIE, isValidSessionTimeout, sessionExpiryFor } from "@/lib/auth/tab-session";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 
@@ -108,4 +109,29 @@ export async function removeLinkedEmail(linkedEmailId: string) {
     await writeAudit({ actor: user, action: "user.email_unlinked", entityType: "User", entityId: user.id }, tx);
   });
   revalidatePath("/settings");
+}
+
+const securitySchema = z.object({
+  signOutOnLeave: z.boolean(),
+  sessionTimeoutMinutes: z.number().int().refine(isValidSessionTimeout),
+});
+
+export async function saveSecuritySettings(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const parsed = securitySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Check your choices and try again." };
+
+  const { signOutOnLeave, sessionTimeoutMinutes } = parsed.data;
+  const session = await currentSession();
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: user.id }, data: { signOutOnLeave, sessionTimeoutMinutes } });
+    if (session) {
+      await tx.session.updateMany({
+        where: { id: session.id, userId: user.id },
+        data: { expires: sessionExpiryFor(sessionTimeoutMinutes) },
+      });
+    }
+  });
+  revalidatePath("/settings");
+  return { ok: true };
 }

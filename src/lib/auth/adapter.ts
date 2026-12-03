@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { normalizeEmail } from "./policy";
 import { evaluateForEmail, findUserByAnyEmail } from "./service";
+import { DEFAULT_SESSION_TIMEOUT_MINUTES, sessionExpiryFor } from "./tab-session";
 
 /**
  * Prisma adapter with two changes:
@@ -15,6 +16,23 @@ export function createAdapter(): Adapter {
 
   return {
     ...base,
+    async createSession(data) {
+      const u = await db.user.findUnique({ where: { id: data.userId }, select: { sessionTimeoutMinutes: true } });
+      const expires = sessionExpiryFor(u?.sessionTimeoutMinutes ?? DEFAULT_SESSION_TIMEOUT_MINUTES);
+      return base.createSession!({ ...data, expires });
+    },
+    async updateSession(data) {
+      const existing = await db.session.findUnique({
+        where: { sessionToken: data.sessionToken },
+        select: { sessionToken: true, userId: true, expires: true, user: { select: { sessionTimeoutMinutes: true } } },
+      });
+      if (!existing) return null;
+      const target = sessionExpiryFor(existing.user.sessionTimeoutMinutes);
+      if (Math.abs(target.getTime() - existing.expires.getTime()) < 60_000) {
+        return { sessionToken: existing.sessionToken, userId: existing.userId, expires: existing.expires };
+      }
+      return base.updateSession!({ ...data, expires: target });
+    },
     async getUserByEmail(email) {
       return (await findUserByAnyEmail(email)) as never;
     },

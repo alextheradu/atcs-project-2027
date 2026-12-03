@@ -12,7 +12,7 @@ import { LINK_INTENT_COOKIE, verifyLinkIntent } from "./link-intent";
 import { applyToExistingUser } from "./apply";
 import { evaluateSignIn, normalizeEmail, type Department, type Role } from "./policy";
 import { findUserByAnyEmail, loadPolicyInput } from "./service";
-import { SESSION_MAX_AGE_SECONDS, SESSION_UPDATE_AGE_SECONDS } from "./tab-session";
+import { NEVER_TIMEOUT_SECONDS, SESSION_UPDATE_AGE_SECONDS } from "./tab-session";
 
 async function readLinkIntent() {
   const token = (await cookies()).get(LINK_INTENT_COOKIE)?.value;
@@ -29,7 +29,7 @@ async function clientKey(): Promise<string> {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: createAdapter(),
   providers: [Google({ allowDangerousEmailAccountLinking: true })],
-  session: { strategy: "database", maxAge: SESSION_MAX_AGE_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
+  session: { strategy: "database", maxAge: NEVER_TIMEOUT_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
   pages: { signIn: "/", error: "/" },
   callbacks: {
     async signIn({ account, profile }) {

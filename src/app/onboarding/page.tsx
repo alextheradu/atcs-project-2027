@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Wizard } from "@/components/onboarding/wizard";
 import { DraftProvider } from "@/components/draft-state";
 import { SessionGuard } from "@/components/session-guard";
-import { getCurrentSession } from "@/lib/auth";
+import { getCurrentSession, getUserSecurityPrefs } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
@@ -21,7 +21,7 @@ export default async function Onboarding() {
   if (!canUseStudentWorkspace(user.role)) redirect("/dashboard");
   if (user.role !== "ADMIN" && !(await needsOnboarding(user))) redirect("/dashboard");
 
-  const [progress, profile, policies, interests, row, acceptances] = await Promise.all([
+  const [progress, profile, policies, interests, row, acceptances, security] = await Promise.all([
     db.onboardingProgress.findUnique({ where: { userId: user.id } }),
     db.studentProfile.findUnique({
       where: { userId: user.id },
@@ -44,6 +44,7 @@ export default async function Onboarding() {
     db.interestTag.findMany({ orderBy: { label: "asc" }, select: { slug: true, label: true } }),
     db.user.findUnique({ where: { id: user.id }, select: { onboardedAt: true, ageConfirmed13At: true } }),
     db.policyAcceptance.findMany({ where: { userId: user.id }, select: { documentId: true } }),
+    getUserSecurityPrefs(user.id),
   ]);
 
   const acceptedIds = new Set(acceptances.map((a) => a.documentId));
@@ -56,7 +57,7 @@ export default async function Onboarding() {
   return (
     <main className="min-h-dvh px-4 py-14">
       <DraftProvider userId={user.id}>
-        <SessionGuard sessionId={session.id} />
+        <SessionGuard sessionId={session.id} signOutOnLeave={security.signOutOnLeave} timeoutMinutes={security.sessionTimeoutMinutes} />
         <Wizard
         startStep={profile ? Math.max(startStep, 0) : 0}
         reprompt={reprompt}
