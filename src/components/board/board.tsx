@@ -1,7 +1,9 @@
 "use client";
 
 import { DndContext, DragOverlay, pointerWithin, rectIntersection, useDroppable, type CollisionDetection } from "@dnd-kit/core";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { DraftNotice, SAVE_INTERRUPTED } from "@/components/draft-state";
 import { AddCoursePanel, type PanelCourse } from "@/components/planner/add-course-panel";
@@ -216,8 +218,8 @@ function RowHead({ row }: { row: BoardRow }) {
 }
 
 /** Desktop and tablet: subjects down the side, grades across the top, drag between grades. */
-function Grid({ rows, ed, results, warns, settings, now, sug, onOpen, onPick, onAdd, onRemove }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; sug?: SuggestUi; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAdd: (row: BoardRow, grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
+function Grid({ rows, ed, results, warns, settings, now, sug, showGrades, onOpen, onPick, onAdd, onRemove }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; now: Grade | null; sug?: SuggestUi; showGrades: boolean; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAdd: (row: BoardRow, grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
 }) {
   const byId = useMemo(() => new Map(ed.entries.map((e) => [e.id, e])), [ed.entries]);
   return (
@@ -232,7 +234,7 @@ function Grid({ rows, ed, results, warns, settings, now, sug, onOpen, onPick, on
               <Cell key={g} row={row} grade={g}>
                 {row.cells[g].entryIds.map((id) => {
                   const e = byId.get(id)!;
-                  return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} onOpen={() => onOpen(id)} onRemove={onRemove(e)} />;
+                  return <DraggableTile key={id} entry={e} result={results.get(id)} warnings={warns.get(id)} disabled={!ed.editable} showGrades={showGrades} onOpen={() => onOpen(id)} onRemove={onRemove(e)} />;
                 })}
                 <OpenTiles row={row} grade={g} editable={ed.editable} sug={sug} onPick={onPick} />
                 {ed.canEdit && (row.cells[g].entryIds.length > 0 || (row.cells[g].spots.length === 0 && !sug?.cells.has(`${row.key}-${g}`))) && (
@@ -251,8 +253,8 @@ function Grid({ rows, ed, results, warns, settings, now, sug, onOpen, onPick, on
 }
 
 /** Phones: one grade at a time, or every year as small colored blocks. */
-function PhoneBoard({ rows, ed, results, warns, settings, start, now, sug, onOpen, onPick, onAddTo, onRemove }: {
-  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; sug?: SuggestUi; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAddTo: (grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
+function PhoneBoard({ rows, ed, results, warns, settings, start, now, sug, showGrades, onOpen, onPick, onAddTo, onRemove }: {
+  rows: BoardRow[]; ed: PlanEditor; results: Map<string, EvalResult>; warns: Map<string, PlanWarning[]>; settings: GraduationSettings; start: Grade; now: Grade | null; sug?: SuggestUi; showGrades: boolean; onOpen: (id: string) => void; onPick: (s: Spot) => void; onAddTo: (grade: Grade) => void; onRemove: (e: EntryView) => (() => void) | undefined;
 }) {
   const [view, setView] = useState<Grade | "all">(start);
   const byId = new Map(ed.entries.map((e) => [e.id, e]));
@@ -308,7 +310,7 @@ function PhoneBoard({ rows, ed, results, warns, settings, start, now, sug, onOpe
             <section key={row.key} aria-label={row.label} className="space-y-1.5">
               <RowHead row={row} />
               {row.cells[view].entryIds.map((id) => (
-                <StaticTile key={id} entry={byId.get(id)!} result={results.get(id)} warnings={warns.get(id)} onOpen={() => onOpen(id)} onRemove={onRemove(byId.get(id)!)} />
+                <StaticTile key={id} entry={byId.get(id)!} result={results.get(id)} warnings={warns.get(id)} showGrades={showGrades} onOpen={() => onOpen(id)} onRemove={onRemove(byId.get(id)!)} />
               ))}
               <OpenTiles row={row} grade={view} editable={ed.editable} sug={sug} onPick={onPick} />
             </section>
@@ -343,6 +345,29 @@ export function Board(props: BoardProps) {
   const ed = usePlanEditor(props);
   const [openId, setOpenId] = useState<string | null>(null);
   const [add, setAdd] = useState<AddTarget | null>(null);
+  // Keep letter grades hidden for privacy until revealed, and auto-hide when leaving the tab or route.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const [showGrades, setShowGrades] = useState(false);
+  const [seenRoute, setSeenRoute] = useState(routeKey);
+  if (seenRoute !== routeKey) {
+    setSeenRoute(routeKey);
+    if (showGrades) setShowGrades(false);
+  }
+  useEffect(() => {
+    if (!showGrades) return;
+    const hide = () => setShowGrades(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") hide();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, [showGrades]);
   // Without a grade in the profile, the year after the last finished class is the best guess for "now".
   const lastDone = Math.max(0, ...ed.entries.filter((e) => e.status === "COMPLETED").map((e) => e.gradeLevel));
   const nowGrade = currentGrade ?? (lastDone > 0 ? Math.min(12, lastDone + 1) : null);
@@ -492,7 +517,11 @@ export function Board(props: BoardProps) {
           </div>
           <p className="mt-1 text-[17px] text-muted">{sentence}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="default" aria-pressed={showGrades} onClick={() => setShowGrades((s) => !s)}>
+            {showGrades ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+            {showGrades ? "Hide grades" : "Show grades"}
+          </Button>
           {!readOnly && (
             <a href={`/plans/${props.plan.id}/print`} className="btn btn-ghost">Print</a>
           )}
@@ -544,8 +573,8 @@ export function Board(props: BoardProps) {
 
       {!openEntry && !add && !panel && saveNotice}
 
-      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} sug={sug} onOpen={setOpenId} onPick={pick} onAdd={addTo} onRemove={quickRemove} />
-      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} sug={sug} onOpen={setOpenId} onPick={pick} onAddTo={(grade) => setAdd({ grade, requirement: null })} onRemove={quickRemove} />
+      <Grid rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} now={now} sug={sug} showGrades={showGrades} onOpen={setOpenId} onPick={pick} onAdd={addTo} onRemove={quickRemove} />
+      <PhoneBoard rows={rows} ed={ed} results={ed.results} warns={warns} settings={settings} start={start} now={now} sug={sug} showGrades={showGrades} onOpen={setOpenId} onPick={pick} onAddTo={(grade) => setAdd({ grade, requirement: null })} onRemove={quickRemove} />
 
       {undo && (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6">
@@ -674,6 +703,8 @@ export function Board(props: BoardProps) {
         boardSlugs={boardSlugs}
         prior={prior}
         firstOpenGrade={nowGrade ?? 9}
+        showGrades={showGrades}
+        onShowGrades={() => setShowGrades(true)}
         onAddCourse={(slug, grade) => {
           const c = courses.find((x) => x.slug === slug);
           if (c && !ed.inPlan.has(c.id)) ed.actions.add(c, grade);

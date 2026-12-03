@@ -2,7 +2,7 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { Check, X } from "lucide-react";
-import { rowFor } from "@/lib/board";
+import { rowFor, tileStatusText } from "@/lib/board";
 import { formatCredits } from "@/lib/credits";
 import { PARTNER_LABEL, displayStatus, type EvalResult } from "@/lib/eligibility";
 import { SPECIAL_CASE_LABEL, type PlanWarning } from "@/lib/plan-warnings";
@@ -34,15 +34,15 @@ export function tileFlag(entry: EntryView, result?: EvalResult, warnings: PlanWa
   return null;
 }
 
-function statusText(e: EntryView): string | null {
+function statusText(e: EntryView, showGrades = false): string | null {
   const how = e.specialCase ? SPECIAL_CASE_LABEL[e.specialCase] : null;
-  const state = e.status === "COMPLETED" ? (gradeLabel(e.grade) ? `Done, ${gradeLabel(e.grade)}` : "Done") : e.status === "IN_PROGRESS" ? "Taking now" : null;
+  const state = tileStatusText(e.status, gradeLabel(e.grade), showGrades);
   return state && how ? `${state}, ${how.toLowerCase()}` : (state ?? how);
 }
 
-export function TileBody({ entry, result, warnings }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[] }) {
+export function TileBody({ entry, result, warnings, showGrades = false }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; showGrades?: boolean }) {
   const flag = tileFlag(entry, result, warnings);
-  const status = statusText(entry);
+  const status = statusText(entry, showGrades);
   return (
     <>
       <span className="line-clamp-2">{entry.name}</span>
@@ -66,8 +66,8 @@ export function TileBody({ entry, result, warnings }: { entry: EntryView; result
 const subjectClass = (e: EntryView) => cn(`subject-${rowFor(e.tags, e.department)}`, e.status === "COMPLETED" && "tile-done");
 
 /** What a screen reader hears: the same facts the tile shows, then what clicking does. */
-function tileLabel(entry: EntryView, result?: EvalResult, warnings?: PlanWarning[]): string {
-  const status = statusText(entry);
+function tileLabel(entry: EntryView, result?: EvalResult, warnings?: PlanWarning[], showGrades = false): string {
+  const status = statusText(entry, showGrades);
   const flag = tileFlag(entry, result, warnings);
   return `${entry.name}, ${formatCredits(entry.credits)} credits${status ? `, ${status}` : ""}${flag ? `. ${flag.text}${flag.reason ? `. ${flag.reason}` : ""}` : ""}. Open options.`;
 }
@@ -90,7 +90,7 @@ function QuickRemove({ entry, onRemove }: { entry: EntryView; onRemove: () => vo
 }
 
 /** A class on the Board. Click to open its sheet; drag (pointer or touch) to another grade. */
-export function DraggableTile({ entry, result, warnings, disabled, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; disabled: boolean; onOpen: () => void; onRemove?: () => void }) {
+export function DraggableTile({ entry, result, warnings, disabled, showGrades = false, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; disabled: boolean; showGrades?: boolean; onOpen: () => void; onRemove?: () => void }) {
   const pending = entry.id.startsWith("tmp-");
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: entry.id, disabled: disabled || pending });
   return (
@@ -100,11 +100,11 @@ export function DraggableTile({ entry, result, warnings, disabled, onOpen, onRem
       type="button"
       onClick={onOpen}
       disabled={pending}
-      aria-label={tileLabel(entry, result, warnings)}
+      aria-label={tileLabel(entry, result, warnings, showGrades)}
       className={cn("tile touch-manipulation", subjectClass(entry), isDragging && "opacity-30", pending && "opacity-60")}
       {...listeners}
     >
-      <TileBody entry={entry} result={result} warnings={warnings} />
+      <TileBody entry={entry} result={result} warnings={warnings} showGrades={showGrades} />
     </button>
     {onRemove && !pending && !isDragging && <QuickRemove entry={entry} onRemove={onRemove} />}
     </div>
@@ -112,13 +112,13 @@ export function DraggableTile({ entry, result, warnings, disabled, onOpen, onRem
 }
 
 /** Same tile without drag, for the phone layout and read-only views. */
-export function StaticTile({ entry, result, warnings, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; onOpen?: () => void; onRemove?: () => void }) {
+export function StaticTile({ entry, result, warnings, showGrades = false, onOpen, onRemove }: { entry: EntryView; result?: EvalResult; warnings?: PlanWarning[]; showGrades?: boolean; onOpen?: () => void; onRemove?: () => void }) {
   const cls = cn("tile", subjectClass(entry));
-  if (!onOpen) return <div className={cls}><TileBody entry={entry} result={result} warnings={warnings} /></div>;
+  if (!onOpen) return <div className={cls}><TileBody entry={entry} result={result} warnings={warnings} showGrades={showGrades} /></div>;
   return (
     <div className="group/tile relative">
-      <button type="button" onClick={onOpen} className={cls} aria-label={tileLabel(entry, result, warnings)}>
-        <TileBody entry={entry} result={result} warnings={warnings} />
+      <button type="button" onClick={onOpen} className={cls} aria-label={tileLabel(entry, result, warnings, showGrades)}>
+        <TileBody entry={entry} result={result} warnings={warnings} showGrades={showGrades} />
       </button>
       {onRemove && !entry.id.startsWith("tmp-") && <QuickRemove entry={entry} onRemove={onRemove} />}
     </div>

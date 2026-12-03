@@ -139,3 +139,10 @@ export function statusSentence(summary: GraduationSummary, spotCount: number, to
   if (spotCount > 0) return `${head} ${spotCount} empty ${spotCount === 1 ? "spot" : "spots"} left to graduate.`;
   return `${head} Add ${formatCredits(summary.missing)} more credits of any classes to graduate.`;
 }
+
+/** Status line on a Board tile. Letter grades stay hidden until explicitly shown. */
+export function tileStatusText(status: string, gradeText: string | null, showGrades = false): string | null {
+  if (status === "COMPLETED") return showGrades && gradeText ? `Done, ${gradeText}` : "Done";
+  if (status === "IN_PROGRESS") return "Taking now";
+  return null;
+}

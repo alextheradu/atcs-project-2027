@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarize, type CourseTag, type RequirementKind, type RequirementRuleInput, type TrackedEntry } from "@/lib/requirements";
-import { buildBoard, emptyPastGrades, rowFor, spotsFor, statusSentence, type BoardEntry } from "./index";
+import { buildBoard, emptyPastGrades, rowFor, spotsFor, statusSentence, tileStatusText, type BoardEntry } from "./index";
 
 const RULES: RequirementRuleInput[] = [
   { kind: "ENGLISH", label: "English", requiredCredits: 20 },
@@ -202,5 +202,18 @@ describe("statusSentence", () => {
     const s = summaryOf([...fullPlan(), ...Array.from({ length: 10 }, () => course(12, []))]);
     expect(statusSentence(s, 0, 1)).toBe(`${s.total} of 120 credits. Your plan covers every graduation requirement. 1 thing to check below.`);
     expect(statusSentence(s, 0, 3)).toBe(`${s.total} of 120 credits. Your plan covers every graduation requirement. 3 things to check below.`);
+  });
+});
+
+describe("tileStatusText", () => {
+  it("hides letter grades on completed classes until showGrades is true", () => {
+    expect(tileStatusText("COMPLETED", "A+")).toBe("Done");
+    expect(tileStatusText("COMPLETED", "A+", false)).toBe("Done");
+    expect(tileStatusText("COMPLETED", "A+", true)).toBe("Done, A+");
+    expect(tileStatusText("COMPLETED", null, true)).toBe("Done");
+  });
+  it("keeps taking-now and planned labels unchanged", () => {
+    expect(tileStatusText("IN_PROGRESS", "A", true)).toBe("Taking now");
+    expect(tileStatusText("PLANNED", null, true)).toBeNull();
   });
 });

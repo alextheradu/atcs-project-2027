@@ -47,6 +47,9 @@ interface Props {
   prior?: { eighthMath?: string | null; eighthMathGrade?: string | null };
   /** The earliest grade still ahead, so "Ways to get in" never offers to add to a finished year. */
   firstOpenGrade?: number;
+  /** Whether letter grades on finished classes are currently revealed on the Board. */
+  showGrades?: boolean;
+  onShowGrades?: () => void;
 }
 
 /** Credits are typed, so they keep a draft until the server has the same number. */
@@ -117,7 +120,7 @@ function FullRule({ tree }: { tree: NonNullable<EvalResult["tree"]> }) {
 }
 
 /** Everything you can do with one class on the Board. Moving by grade buttons is the keyboard way to drag. */
-export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canAppeal, notice, onClose, onMove, onUpdate, onRemove, names = {}, boardSlugs, onAddCourse, prior, firstOpenGrade }: Props) {
+export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canAppeal, notice, onClose, onMove, onUpdate, onRemove, names = {}, boardSlugs, onAddCourse, prior, firstOpenGrade, showGrades = false, onShowGrades }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [shown, setShown] = useState<EntryView | null>(entry);
   if (entry && entry !== shown) setShown(entry);
@@ -245,13 +248,23 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
                     {ENTRY_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                   </select>
                 </label>
-                {e.status === "COMPLETED" && <label className="block space-y-1.5">
-                  <span className="text-sm text-muted">Grade you got</span>
-                  <select className="input bg-fill-2" value={e.grade ?? ""} disabled={e.status !== "COMPLETED"} onChange={(ev) => !busy && onUpdate(e.id, { grade: ev.target.value || null })}>
-                    <option value="">{e.status === "COMPLETED" ? "No grade" : "Not finished yet"}</option>
-                    {GRADE_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-                  </select>
-                </label>}
+                {e.status === "COMPLETED" && (showGrades || !onShowGrades ? (
+                  <label className="block space-y-1.5">
+                    <span className="text-sm text-muted">Grade you got</span>
+                    <select className="input bg-fill-2" value={e.grade ?? ""} disabled={e.status !== "COMPLETED"} onChange={(ev) => !busy && onUpdate(e.id, { grade: ev.target.value || null })}>
+                      <option value="">{e.status === "COMPLETED" ? "No grade" : "Not finished yet"}</option>
+                      {GRADE_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm">
+                      <span className="text-muted">Grade you got: </span>
+                      <span className="font-medium text-muted">Hidden</span>
+                    </p>
+                    <Button variant="ghost" size="sm" onClick={onShowGrades}>Show grades</Button>
+                  </div>
+                ))}
                 <div className="space-y-1.5 sm:col-span-2">
                   <span className="flex items-center gap-1.5">
                     <label htmlFor={`how-${e.id}`} className="text-sm text-muted">How you take it</label>

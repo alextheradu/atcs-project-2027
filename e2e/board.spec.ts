@@ -88,7 +88,7 @@ test("special cases are available on a phone before starting a board", async ({ 
   await views.getByRole("link", { name: "Special cases" }).click();
   await expect(page).toHaveURL(/\/board\?view=special-cases$/);
   await expect(views.getByRole("link", { name: "Special cases" })).toHaveAttribute("aria-current", "page");
-  for (const name of ["Financial Literacy", "Zero Period Gym", "Advanced courses over the summer", "Pascack Period", "Satellite School", "Virtual High School"]) {
+  for (const name of ["Financial Literacy", "Zero Period Gym", "Advanced courses over the summer", "Pascack Period", "Teacher Assistant Program", "Satellite School", "Virtual High School"]) {
     await expect(page.getByText(name, { exact: true })).toBeVisible();
   }
   await expect(page.getByRole("link", { name: "Pascack Hills counselor directory" })).toBeVisible();
@@ -191,4 +191,49 @@ test("the class sheet keeps focus on a grade button and shows a failed save insi
   await page.unroute("**/*");
   await sheet.getByRole("button", { name: "Retry change", exact: true }).click();
   await expect(sheet.getByRole("button", { name: "Retry change", exact: true })).toHaveCount(0);
+});
+
+test("completed class grades stay hidden until Show grades is clicked, and hide again when leaving the tab", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Start your board", exact: true }).click();
+  await page.getByRole("button", { name: "Add a class", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a course" });
+  await dialog.getByRole("combobox", { name: "Grade to add to", exact: true }).selectOption("9");
+  await dialog.getByRole("textbox", { name: "Search courses", exact: true }).fill("English I");
+  await dialog.getByRole("listitem").filter({ has: page.getByText("English I", { exact: true }) }).getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Added English I to 9th grade" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+
+  const tile = cell(page, "English", 9).getByRole("button", { name: /^English I, / });
+  await tile.click();
+  const sheet = page.getByRole("dialog", { name: "English I" });
+  await sheet.getByRole("combobox", { name: "Status", exact: true }).selectOption("COMPLETED");
+  await expect(sheet.getByText("Hidden", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Show grades", exact: true }).click();
+  await sheet.getByRole("combobox", { name: "Grade you got", exact: true }).selectOption("A_PLUS");
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add a class", exact: true })).toBeEnabled();
+
+  // Revealed while on the Board, then hides automatically when switching browser tabs.
+  await expect(tile).toContainText("Done, A+");
+  const toggle = page.getByRole("button", { name: "Hide grades", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByRole("button", { name: "Show grades", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(tile).toContainText("Done");
+  await expect(tile).not.toContainText("A+");
+
+  // Reveals again on click, and hides automatically when leaving to another tab or route.
+  await page.getByRole("button", { name: "Show grades", exact: true }).click();
+  await expect(tile).toContainText("Done, A+");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Classes" }).click();
+  await expect(page).toHaveURL(/\/courses$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/board$/);
+  await expect(page.getByRole("button", { name: "Show grades", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(tile).not.toContainText("A+");
 });
