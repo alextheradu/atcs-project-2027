@@ -91,8 +91,16 @@ test("special cases are available on a phone before starting a board", async ({ 
   for (const name of ["Financial Literacy", "Zero Period Gym", "Advanced courses over the summer", "Pascack Period", "Teacher Assistant Program", "Satellite School", "Virtual High School"]) {
     await expect(page.getByText(name, { exact: true })).toBeVisible();
   }
+  const summerCard = page.locator("article", { hasText: "Advanced courses over the summer" });
+  await expect(summerCard).toContainText("Speak with your current teacher or your department supervisor for a recommendation");
+  await expect(summerCard).not.toContainText("Jessica Nuzzi");
   await expect(page.getByRole("link", { name: "Pascack Hills counselor directory" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pascack Valley counselor directory" })).toBeVisible();
+  const supervisors = page.getByRole("region", { name: "Department supervisors" });
+  await expect(supervisors).toBeVisible();
+  for (const name of ["Ms. Tara Flannery", "Ms. Megan Graziano", "Ms. Chiara Kupiec", "Ms. Valerie Mattessich", "Dr. Jessica Nuzzi", "Mr. Joseph Orlak", "Mr. Steven Papa", "Dr. Sean Struncis", "Mr. William VanKersen"]) {
+    await expect(supervisors.getByText(name, { exact: true })).toBeVisible();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await views.getByRole("link", { name: "Plan" }).click();
   await expect(page.getByRole("button", { name: "Start your board", exact: true })).toBeVisible();

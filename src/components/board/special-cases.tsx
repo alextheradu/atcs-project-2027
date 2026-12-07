@@ -75,6 +75,18 @@ const FIN_LIT_FORMATS = [
   },
 ] as const;
 
+const SUPERVISORS = [
+  { name: "Ms. Tara Flannery", department: "Special Services" },
+  { name: "Ms. Megan Graziano", department: "Science / Technology Education" },
+  { name: "Ms. Chiara Kupiec", department: "World Languages / Music / Family & Consumer Sciences / MLL" },
+  { name: "Ms. Valerie Mattessich", department: "English / Art" },
+  { name: "Dr. Jessica Nuzzi", department: "Mathematics / Computer Science" },
+  { name: "Mr. Joseph Orlak", department: "Social Studies / Business Education / Internships" },
+  { name: "Mr. Steven Papa", department: "PHHS Physical & Health Education" },
+  { name: "Dr. Sean Struncis", department: "Guidance and Counseling Services" },
+  { name: "Mr. William VanKersen", department: "PVHS Physical & Health Education" },
+] as const;
+
 export function SpecialCases({ studentName }: { studentName: string | null }) {
   const counselor = hillsCounselorForName(studentName);
 
@@ -148,7 +160,7 @@ export function SpecialCases({ studentName }: { studentName: string | null }) {
               { label: "On your board", value: "Open the class and set How you take it to Over the summer, so it counts before your next grade." },
               { label: "Workload", value: "Fast-paced and demanding; Pascack Hills does not offer this option directly." },
               { label: "Typical cost", value: <span className="num">Usually more than $500 at outside providers.</span> },
-              { label: "Approval first", value: "Ask your current teacher or math supervisor Dr. Jessica Nuzzi for a recommendation, and confirm school acceptance before enrolling." },
+              { label: "Approval first", value: "Speak with your current teacher or your department supervisor for a recommendation, and confirm school acceptance before enrolling." },
             ]}
           />
 
@@ -256,6 +268,25 @@ export function SpecialCases({ studentName }: { studentName: string | null }) {
               <span className="mt-1 text-[13px] text-muted">Counselor assignments and contact info for Pascack Valley.</span>
             </a>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="department-supervisors-h" className="soft p-5 sm:p-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:gap-10">
+          <div>
+            <h2 id="department-supervisors-h" className="eyebrow">Department supervisors</h2>
+            <p className="mt-1 text-[14px] leading-relaxed text-muted">
+              Contact the supervisor for your subject area regarding course recommendations, placement, or outside credit approval.
+            </p>
+          </div>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {SUPERVISORS.map((supervisor) => (
+              <div key={supervisor.name} className="rounded-[12px] bg-fill-2 p-4">
+                <dt className="text-[14px] font-semibold text-fg">{supervisor.name}</dt>
+                <dd className="mt-0.5 text-[13px] leading-relaxed text-muted">{supervisor.department}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
     </div>
