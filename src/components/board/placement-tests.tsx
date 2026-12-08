@@ -8,7 +8,8 @@ const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "nu
 
 /**
  * For incoming 9th graders: which subjects use a placement test, what else the school looks at, and the test
- * dates staff have posted. The words come from the Program of Studies. Nothing here is a placement.
+ * dates staff have posted. The words come from the Program of Studies, except that English and history have a
+ * test at all, which the owner confirmed. Nothing here is a placement.
  */
 export async function PlacementTests({ userId }: { userId: string }) {
   const [profile, dates] = await Promise.all([

@@ -7,7 +7,7 @@ const known = new Set((JSON.parse(readFileSync(path.resolve("prisma/seed/courses
 
 describe("placement tests for incoming 9th graders", () => {
   it("shows the math route for the student's 8th grade class", () => {
-    expect(placementInfoFor("ALGEBRA_I").map((p) => p.key)).toEqual(["math-honors", "science", "language", "english", "social"]);
+    expect(placementInfoFor("ALGEBRA_I").map((p) => p.key)).toEqual(["math-honors", "science", "english", "social", "language"]);
     expect(placementInfoFor("PRE_ALGEBRA")[0].key).toBe("math-accelerate");
     expect(placementInfoFor("GEOMETRY")[0]).toMatchObject({ key: "math-geometry", test: false });
   });
@@ -16,8 +16,17 @@ describe("placement tests for incoming 9th graders", () => {
       expect(placementInfoFor(v).slice(0, 2).map((p) => p.key)).toEqual(["math-honors", "math-accelerate"]);
     }
   });
-  it("only math and science have a test", () => {
-    expect(allPlacementInfo().filter((p) => p.test).map((p) => p.subject)).toEqual(["Math", "Math", "Science"]);
+  it("math, science, English and social studies have a test, world language does not", () => {
+    expect(allPlacementInfo().filter((p) => p.test).map((p) => p.key)).toEqual(["math-honors", "math-accelerate", "science", "english", "social"]);
+    expect(allPlacementInfo().filter((p) => !p.test).map((p) => p.key)).toEqual(["math-geometry", "language"]);
+  });
+  it("does not describe the English or social studies test, which the Program of Studies leaves out", () => {
+    for (const key of ["english", "social"]) {
+      const p = allPlacementInfo().find((x) => x.key === key)!;
+      expect(p.title.toLowerCase()).not.toContain("no test");
+      expect(p.what).toContain("does not describe");
+      expect(p.looksAt).toContain("The placement test");
+    }
   });
   it("names real classes, cites a page, and never invents a date or a score", () => {
     for (const p of allPlacementInfo()) {

@@ -1,7 +1,7 @@
 /**
- * What the Program of Studies says about placing incoming 9th graders: which subjects use a placement test,
- * what else the school looks at, and which classes it decides between. Pages are the printed page numbers.
- * The PDF names no dates and no passing scores, so none appear here: staff post dates on the timeline, and
+ * How the school places incoming 9th graders: which subjects use a placement test, what else the school
+ * looks at, and which classes it decides between. Pages are the printed page numbers of the Program of
+ * Studies. The PDF names no dates and no passing scores, so none appear here: staff post dates on the timeline, and
  * the department supervisor makes the call. Pure.
  */
 import type { EighthMath } from "@/lib/eligibility";
@@ -76,13 +76,19 @@ const LANGUAGE: PlacementInfo = {
   page: 46,
 };
 
+/*
+ * English and social studies: the owner (a student in the district) confirms incoming 9th graders sit a
+ * placement test in both. The PDF does not describe either test. What it does say: departments use their
+ * own assessments for incoming 9th graders "in certain instances" (p. 11), and Honors is by recommendation
+ * (p. 15, p. 23). So the copy says a test exists and nothing about what is on it.
+ */
 const ENGLISH: PlacementInfo = {
   key: "english",
   subject: "English",
-  test: false,
-  title: "English: no test",
-  what: "Honors English is by teacher, supervisor and principal recommendation.",
-  looksAt: ["Teacher, supervisor and principal recommendation"],
+  test: true,
+  title: "English placement test",
+  what: "There is a placement test for 9th grade English. The Program of Studies does not describe it, so ask your middle school English teacher what to expect. Honors English is by teacher, supervisor and principal recommendation.",
+  looksAt: ["The placement test", "Teacher, supervisor and principal recommendation"],
   classes: ["honors-english-i", "english-i"],
   page: 15,
 };
@@ -90,10 +96,10 @@ const ENGLISH: PlacementInfo = {
 const SOCIAL: PlacementInfo = {
   key: "social",
   subject: "Social studies",
-  test: false,
-  title: "Social studies: no test",
-  what: "Honors World History is by teacher and supervisor recommendation.",
-  looksAt: ["Teacher and supervisor recommendation"],
+  test: true,
+  title: "History placement test",
+  what: "There is a placement test for 9th grade history. The Program of Studies does not describe it, so ask your middle school social studies teacher what to expect. Honors World History is by teacher and supervisor recommendation.",
+  looksAt: ["The placement test", "Teacher and supervisor recommendation"],
   classes: ["honors-world-history", "world-history"],
   page: 23,
 };
@@ -108,7 +114,7 @@ export function placementInfoFor(eighthMath: EighthMath | null | undefined): Pla
     : eighthMath === "PRE_ALGEBRA" ? [MATH_ACCELERATE]
     : eighthMath === "GEOMETRY" ? [MATH_GEOMETRY]
     : [MATH_HONORS, MATH_ACCELERATE];
-  return [...math, SCIENCE, LANGUAGE, ENGLISH, SOCIAL];
+  return [...math, SCIENCE, ENGLISH, SOCIAL, LANGUAGE];
 }
 
-export const allPlacementInfo = (): PlacementInfo[] => [MATH_HONORS, MATH_ACCELERATE, MATH_GEOMETRY, SCIENCE, LANGUAGE, ENGLISH, SOCIAL];
+export const allPlacementInfo = (): PlacementInfo[] => [MATH_HONORS, MATH_ACCELERATE, MATH_GEOMETRY, SCIENCE, ENGLISH, SOCIAL, LANGUAGE];

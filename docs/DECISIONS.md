@@ -2,6 +2,10 @@
 
 Settled choices and deviations from the original spec. Add a dated entry when you make a new one. Do not re-litigate without the owner.
 
+## 2026-12-08 (English and history placement tests)
+
+- **English and history are listed as placement tests, on the owner's word.** The Placement tests tab said "no test" for both. The owner, a student in the district, says incoming 9th graders sit a test in each. The PDF does not describe either one: it only says departments use their own assessments "in certain instances" (p. 11) and that Honors is by recommendation (p. 15, p. 23). So the tab says a test exists, keeps the recommendation line, and says nothing about format, dates or scores. World language stays "no test" (p. 46). Still information only: no result is stored and nothing is checked against one.
+
 ## 2026-12-03 (owner's list: 8th grade Geometry, computer science grades, special cases, placement tests)
 
 - **Catalog data changes ship as migrations, not seed edits.** Courses are create-only in the seed and rules are seeded once, so a change to `courses.json` or `rules.json` never reaches a database that already has the row. Each data migration updates only rows that still hold the seeded value, so staff edits survive. The seed files are updated too, for new installs.
