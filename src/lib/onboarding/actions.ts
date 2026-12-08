@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { AGE_COOKIE, signAge, verifyAge, AGE_TTL_MS } from "@/lib/age-gate";
 import { db } from "@/lib/db";
+import { openVault, profileGrades } from "@/lib/grade-vault";
 import { buildStarterPlan, type StarterCourse } from "@/lib/starter-plan";
 import type { Grade } from "@/lib/eligibility";
 import { latestPolicies } from "./gate";
@@ -99,7 +100,7 @@ export async function saveCurrentBackground(input: unknown): Promise<ActionResul
   if (!profile || profile.cohort !== "CURRENT") return fail("Pick your grade first.");
   await db.studentProfile.update({
     where: { userId: user.id },
-    data: { eighthMath: d.eighthMath, eighthMathGrade: d.eighthMathGrade ?? null, ...language(d.languageStudied, d.languageLevel) },
+    data: { eighthMath: d.eighthMath, eighthMathGradeEnc: (await openVault(user.id, { create: true })).seal("StudentProfile.eighthMathGrade", d.eighthMathGrade), ...language(d.languageStudied, d.languageLevel) },
   });
   await progress(user.id, 4);
   return { ok: true, data: { start: d.start } };
@@ -118,11 +119,15 @@ export async function saveIncomingBackground(input: unknown): Promise<ActionResu
   const { snapshotExpiry } = await import("./placement");
   const windows = await db.timelineEvent.findMany({ where: { kind: "APPEAL_WINDOW", audience: { in: ["ALL", "INCOMING"] } }, select: { closesAt: true } });
 
+  // The self-reported grades are sealed with the student's own key.
+  const vault = await openVault(user.id, { create: true });
   await db.studentProfile.update({
     where: { userId: user.id },
     data: {
-      eighthMath: d.eighthMath, eighthMathGrade: d.eighthMathGrade ?? null, scienceGrade: d.scienceGrade ?? null,
-      englishGrade: d.englishGrade ?? null, historyGrade: d.historyGrade ?? null, ...language(d.languageStudied, d.languageLevel),
+      eighthMath: d.eighthMath,
+      eighthMathGradeEnc: vault.seal("StudentProfile.eighthMathGrade", d.eighthMathGrade), scienceGradeEnc: vault.seal("StudentProfile.scienceGrade", d.scienceGrade),
+      englishGradeEnc: vault.seal("StudentProfile.englishGrade", d.englishGrade), historyGradeEnc: vault.seal("StudentProfile.historyGrade", d.historyGrade),
+      ...language(d.languageStudied, d.languageLevel),
       selfReported: true, honestyConfirmedAt: new Date(), snapshotExpiresAt: snapshotExpiry(windows),
       interests: { set: tags.map((t) => ({ id: t.id })) },
     },
@@ -151,15 +156,16 @@ export async function finishOnboarding(): Promise<ActionResult<{ planId: string 
   const existing = await db.plan.findFirst({ where: { ownerId: user.id }, orderBy: { createdAt: "asc" }, select: { id: true } });
   let planId = existing?.id;
   if (!planId) {
+    const grades = profile.cohort === "INCOMING_8" ? profileGrades(await openVault(user.id), profile) : null;
     const picks =
       profile.cohort === "INCOMING_8"
         ? buildStarterPlan(await starterCourses(), {
             interests: profile.interests.map((i) => i.slug),
             eighthMath: profile.eighthMath,
-            mathGrade: profile.eighthMathGrade as Grade | null,
-            scienceGrade: profile.scienceGrade as Grade | null,
-            englishGrade: profile.englishGrade as Grade | null,
-            historyGrade: profile.historyGrade as Grade | null,
+            mathGrade: (grades?.eighthMathGrade ?? null) as Grade | null,
+            scienceGrade: (grades?.scienceGrade ?? null) as Grade | null,
+            englishGrade: (grades?.englishGrade ?? null) as Grade | null,
+            historyGrade: (grades?.historyGrade ?? null) as Grade | null,
             language: profile.languageStudied && ["chinese", "french", "italian", "spanish"].includes(profile.languageStudied)
               ? { name: profile.languageStudied as "spanish", level: profile.languageLevel ?? 1 }
               : null,

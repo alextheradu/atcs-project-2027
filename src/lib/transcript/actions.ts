@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { openVault } from "@/lib/grade-vault";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
 import { MAX_ENTRIES_PER_PLAN, isEditable } from "@/lib/plans/schemas";
 import { matchKey } from "./match";
@@ -63,6 +64,8 @@ async function save(input: unknown, source: "IMPORT" | "MANUAL"): Promise<Action
   // A title that already names a catalog course or has an alias needs no review.
   const catalogKeys = new Set((await db.course.findMany({ select: { name: true } })).map((c) => matchKey(c.name)));
 
+  // Grades are sealed with the student's own key before they reach the database.
+  const vault = await openVault(user.id, { create: true });
   let sentToStaff = 0;
   await db.$transaction(async (tx) => {
     for (const r of fresh) {
@@ -71,7 +74,7 @@ async function save(input: unknown, source: "IMPORT" | "MANUAL"): Promise<Action
       await tx.planEntry.create({
         data: {
           planId, courseId: r.courseId, gradeLevel: r.gradeLevel, status: r.status, source,
-          grade: completed ? (r.grade ?? null) : null,
+          gradeEnc: completed ? vault.seal("PlanEntry.grade", r.grade) : null,
           credits: r.credits ?? c.credits,
         },
       });

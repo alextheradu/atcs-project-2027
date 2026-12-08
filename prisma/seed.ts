@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "../src/lib/db";
+import { backfillGrades, checkVaultKey } from "../src/lib/grade-vault/backfill";
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(path.resolve("prisma/seed", file), "utf8")) as T;
 
@@ -68,6 +69,13 @@ async function seedRules(): Promise<string> {
  * edits a counselor made in the catalog admin.
  */
 async function main() {
+  // Before anything else: the container must not start with a missing or wrong grade secret, and no grade may
+  // stay in plain text. Counts only reach the log. `--vault-only` runs just this step (RUN_SEED=false).
+  await checkVaultKey();
+  const sealed = await backfillGrades();
+  console.log(`grade vault ok: sealed ${sealed.values} plain rows for ${sealed.students} students`);
+  if (process.argv.includes("--vault-only")) return;
+
   const mode = process.env.SIGNUP_MODE_DEFAULT || "DOMAIN_ALLOWLIST";
   await db.appSetting.upsert({ where: { key: "signupMode" }, create: { key: "signupMode", value: mode }, update: {} });
 

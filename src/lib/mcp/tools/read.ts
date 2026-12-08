@@ -18,6 +18,7 @@ import { buildCourseWhere } from "@/lib/catalog/queries";
 import { courseFilterSchema } from "@/lib/catalog/schemas";
 import { loadCounselor } from "@/lib/counselor/load";
 import { db } from "@/lib/db";
+import { CLOSED_VAULT, appealGrades, canSeeAppealGrade, openVault, profileGrades, type Vault } from "@/lib/grade-vault";
 import { parseRule, rulesFor } from "@/lib/eligibility";
 import { eligibilityWarnings, evaluatePlan, type PlanCourse } from "@/lib/eligibility/plan";
 import { buildExport } from "@/lib/export";
@@ -40,13 +41,17 @@ const seesArchived = (role: string) => role === "COUNSELOR" || role === "ADMIN";
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadOwnedPlan>>>;
 
-/** A plan the way the Board shows it: classes, credit totals, requirement progress and warnings. */
-async function planView(data: Loaded, ownerId: string) {
-  const [config, profile, comments] = await Promise.all([
+/**
+ * A plan the way the Board shows it: classes, credit totals, requirement progress and warnings.
+ * `vault` is the owner's own when the owner asks, and closed for staff, who never read a student's grades.
+ */
+async function planView(data: Loaded, ownerId: string, vault: Vault) {
+  const [config, row, comments] = await Promise.all([
     getGraduationConfig(),
-    db.studentProfile.findUnique({ where: { userId: ownerId }, select: { eighthMath: true, eighthMathGrade: true, gradYear: true, currentGrade: true } }),
+    db.studentProfile.findUnique({ where: { userId: ownerId }, select: { eighthMath: true, eighthMathGradeEnc: true, gradYear: true, currentGrade: true } }),
     loadComments(data.plan.id),
   ]);
+  const profile = row ? { eighthMath: row.eighthMath, eighthMathGrade: profileGrades(vault, row).eighthMathGrade, gradYear: row.gradYear, currentGrade: row.currentGrade } : null;
   const placements: PlanCourse[] = data.entries.map((e) => ({
     key: e.id, slug: e.slug, name: e.name, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade, rules: e.rules, prereqText: e.prereqText, approvedAppeal: e.approvedAppeal,
   }));
@@ -190,13 +195,16 @@ const mine: Tool[] = [
         db.studentProfile.findUnique({
           where: { userId: user.id },
           select: {
-            cohort: true, gradYear: true, currentGrade: true, intendedMajor: true, eighthMath: true, eighthMathGrade: true, scienceGrade: true, englishGrade: true, historyGrade: true,
+            cohort: true, gradYear: true, currentGrade: true, intendedMajor: true, eighthMath: true, eighthMathGradeEnc: true, scienceGradeEnc: true, englishGradeEnc: true, historyGradeEnc: true,
             languageStudied: true, languageLevel: true, selfReported: true, snapshotExpiresAt: true, planPrefs: true, interests: { select: { slug: true, label: true } },
           },
         }),
         db.onboardingProgress.findUnique({ where: { userId: user.id }, select: { step: true, completedAt: true } }),
       ]);
-      return { profile: profile && { ...profile, planPrefs: parsePlanPrefs(profile.planPrefs) }, onboarding };
+      if (!profile) return { profile: null, onboarding };
+      const { eighthMathGradeEnc, scienceGradeEnc, englishGradeEnc, historyGradeEnc, ...rest } = profile;
+      const grades = profileGrades(await openVault(user.id), { eighthMathGradeEnc, scienceGradeEnc, englishGradeEnc, historyGradeEnc });
+      return { profile: { ...rest, ...grades, planPrefs: parsePlanPrefs(profile.planPrefs) }, onboarding };
     },
   }),
   read({
@@ -217,7 +225,7 @@ const mine: Tool[] = [
       const user = await requireUser();
       const planId = a.planId ?? (await boardPlanId(user.id));
       const data = planId ? await loadOwnedPlan(planId, user.id) : null;
-      return data ? planView(data, user.id) : NOT_FOUND;
+      return data ? planView(data, user.id, await openVault(user.id)) : NOT_FOUND;
     },
   }),
   read({
@@ -239,7 +247,7 @@ const mine: Tool[] = [
       const appeal = await db.appeal.findFirst({
         where: { id: a.appealId, studentId: user.id },
         select: {
-          id: true, status: true, department: true, reportedGrade: true, reportedAverage: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true,
+          id: true, status: true, department: true, reportedGradeEnc: true, reportedAverageEnc: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true,
           targetCourse: { select: { slug: true, name: true, prereqText: true } }, answers: { select: { questionId: true, prompt: true, answer: true } },
         },
       });
@@ -252,7 +260,8 @@ const mine: Tool[] = [
         db.timelineEvent.findMany({ where: { kind: "APPEAL_WINDOW" } }),
       ]);
       const window = checkWindow(user.role === "INCOMING" ? "INCOMING" : "STUDENT", events.map((e) => ({ ...e, audience: e.audience as WindowEvent["audience"] })));
-      return { appeal, questions, requestsOpen: window.allowed, nextOpen: window.nextOpen ?? null };
+      const { reportedGradeEnc, reportedAverageEnc, ...rest } = appeal;
+      return { appeal: { ...rest, ...appealGrades(await openVault(user.id), { reportedGradeEnc, reportedAverageEnc }) }, questions, requestsOpen: window.allowed, nextOpen: window.nextOpen ?? null };
     },
   }),
   read({
@@ -307,16 +316,16 @@ const staff: Tool[] = [
   }),
   read({
     name: "get_student_plan", title: "Read a student's plan", roles: PLAN_REVIEWERS, input: z.object({ planId: id }),
-    description: "A student's plan as a counselor sees it: the student, every class, graduation progress, warnings and comments.",
+    description: "A student's plan as a counselor sees it: the student, every class, graduation progress, warnings and comments. Grades are private to the student and are always empty here.",
     run: async (a) => {
       await requireRole(...PLAN_REVIEWERS);
       const data = await loadPlanForReview(a.planId);
       if (!data) return NOT_FOUND;
       const [owner, profile] = await Promise.all([
         db.user.findUnique({ where: { id: data.plan.ownerId }, select: { name: true, email: true } }),
-        db.studentProfile.findUnique({ where: { userId: data.plan.ownerId }, select: { intendedMajor: true, gradYear: true, currentGrade: true, eighthMath: true, eighthMathGrade: true } }),
+        db.studentProfile.findUnique({ where: { userId: data.plan.ownerId }, select: { intendedMajor: true, gradYear: true, currentGrade: true, eighthMath: true } }),
       ]);
-      return { student: { ...owner, ...profile }, ...(await planView(data, data.plan.ownerId)) };
+      return { student: { ...owner, ...profile }, ...(await planView(data, data.plan.ownerId, CLOSED_VAULT)) };
     },
   }),
   read({
@@ -340,13 +349,17 @@ const staff: Tool[] = [
       const appeal = await db.appeal.findUnique({
         where: { id: a.appealId },
         select: {
-          id: true, studentId: true, status: true, department: true, reportedGrade: true, reportedAverage: true, selfReported: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true,
+          id: true, studentId: true, status: true, department: true, reportedGradeEnc: true, reportedAverageEnc: true, selfReported: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true,
           targetCourse: { select: { slug: true, name: true, prereqText: true } }, answers: { select: { prompt: true, answer: true } }, student: { select: { name: true, email: true } },
         },
       });
       // Another department's request, and a draft the student has not sent, look like they do not exist.
       if (!appeal || !canView(user, appeal) || appeal.status === "DRAFT") return NOT_FOUND;
-      return { ...appeal, studentId: undefined, canDecide: canReview(user, appeal.department) };
+      const canDecide = canReview(user, appeal.department);
+      // Only the people who decide this request read the grade the student sent with it.
+      const { reportedGradeEnc, reportedAverageEnc, ...rest } = appeal;
+      const reported = appealGrades(canSeeAppealGrade(user.id, appeal, canDecide) ? await openVault(appeal.studentId) : CLOSED_VAULT, { reportedGradeEnc, reportedAverageEnc });
+      return { ...rest, ...reported, studentId: undefined, canDecide };
     },
   }),
   read({

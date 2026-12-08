@@ -20,6 +20,7 @@ import { ROWS, rowFor } from "@/lib/board";
 import { DEPT_LABEL, KIND_LABEL, LEVEL_LABEL, fmtCredits } from "@/lib/catalog/labels";
 import { TEACHER_ASSISTANT_CREDITS, TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
 import { db } from "@/lib/db";
+import { openVault, profileGrades } from "@/lib/grade-vault";
 import { an, canTakeAnswer, courseFit, gradeNeeded, gradeText, onEarlierRules, parseRule, ruleSlugs, rulesFor, waysIn, type PlanCourse } from "@/lib/eligibility";
 import { levelRulesFor } from "@/lib/pathways/maps";
 import { studentGrade } from "@/lib/pathways";
@@ -68,9 +69,12 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const nameRows = wanted.length ? await db.course.findMany({ where: { slug: { in: wanted } }, select: { slug: true, name: true } }) : [];
   // Names of the rule's classes plus the student's own, so "You took X, but this needs Y" can name both.
   const names = { ...Object.fromEntries((plan?.entries ?? []).map((e) => [e.course.slug, e.course.name])), ...Object.fromEntries(nameRows.map((c) => [c.slug, c.name])) };
-  const profile = plan ? await db.studentProfile.findUnique({ where: { userId: user.id }, select: { eighthMath: true, eighthMathGrade: true, currentGrade: true, planPrefs: true } }) : null;
+  // Only the signed-in student's own plan and profile are read here, so their own vault opens the grades.
+  const vault = plan ? await openVault(user.id) : null;
+  const profileRow = plan ? await db.studentProfile.findUnique({ where: { userId: user.id }, select: { eighthMath: true, eighthMathGradeEnc: true, currentGrade: true, planPrefs: true } }) : null;
+  const profile = profileRow && vault ? { eighthMath: profileRow.eighthMath, eighthMathGrade: profileGrades(vault, profileRow).eighthMathGrade, currentGrade: profileRow.currentGrade, planPrefs: profileRow.planPrefs } : null;
   const placements: PlanCourse[] = (plan?.entries ?? []).map((e) => ({
-    key: e.id, slug: e.course.slug, name: e.course.name, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade,
+    key: e.id, slug: e.course.slug, name: e.course.name, gradeLevel: e.gradeLevel, status: e.status, grade: vault?.grade("PlanEntry.grade", e.gradeEnc) ?? null,
     rules: null, prereqText: null, approvedAppeal: e.overrideAppealId !== null,
   }));
   // The student's most recent placement review for this class, so the page can point back to it.

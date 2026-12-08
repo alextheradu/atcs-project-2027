@@ -142,7 +142,7 @@ const QUESTIONS = [
   },
   {
     question: "Who can see my Board?",
-    answer: "You can. Counselors and admins can look at it but cannot change it. Other students cannot see it.",
+    answer: "You can. Counselors and admins can look at it but cannot change it. Other students cannot see it. Your grades are encrypted, and only you can see them.",
   },
   {
     question: "Does it use AI?",

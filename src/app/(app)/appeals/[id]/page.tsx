@@ -8,6 +8,7 @@ import { PageHeader, Section } from "@/components/ui/page";
 import { requirePageRole } from "@/lib/auth/page";
 import { STUDENT_WORKSPACE_ROLES } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
+import { appealGrades, openVault } from "@/lib/grade-vault";
 import { checkWindow, isEditable, isWithdrawable, STATUS_LABEL, type AppealStatus, type WindowEvent } from "@/lib/appeals/rules";
 import { gradeLabel } from "@/lib/plans/view";
 
@@ -21,6 +22,8 @@ export default async function AppealPage({ params }: { params: Promise<{ id: str
     include: { targetCourse: { select: { name: true, slug: true } }, answers: true },
   });
   if (!appeal) notFound();
+  // The student's own request, opened with their own key.
+  const reported = appealGrades(await openVault(user.id), appeal);
   const status = appeal.status as AppealStatus;
   const unmet = (appeal.unmetRules as { message: string }[] | null) ?? [];
 
@@ -40,8 +43,8 @@ export default async function AppealPage({ params }: { params: Promise<{ id: str
         appealId={appeal.id}
         questions={list}
         initialAnswers={Object.fromEntries(appeal.answers.filter((a) => a.questionId).map((a) => [a.questionId as string, a.answer]))}
-        reportedGrade={appeal.reportedGrade}
-        reportedAverage={appeal.reportedAverage === null ? null : Number(appeal.reportedAverage)}
+        reportedGrade={reported.reportedGrade}
+        reportedAverage={reported.reportedAverage}
         blocked={blocked}
       />
     );
@@ -65,10 +68,10 @@ export default async function AppealPage({ params }: { params: Promise<{ id: str
         {form ?? (
           <>
             <Section title="Your answers" description="Self-reported." hint="A supervisor checks these against your records.">
-              {(appeal.reportedGrade || appeal.reportedAverage !== null) && (
+              {(reported.reportedGrade || reported.reportedAverage !== null) && (
                 <p className="mb-3 text-[13px] text-muted">
-                  {appeal.reportedGrade && <>Grade <span className="num text-fg">{gradeLabel(appeal.reportedGrade)}</span></>}
-                  {appeal.reportedAverage !== null && <> · Average <span className="num text-fg">{Number(appeal.reportedAverage)}</span></>}
+                  {reported.reportedGrade && <>Grade <span className="num text-fg">{gradeLabel(reported.reportedGrade)}</span></>}
+                  {reported.reportedAverage !== null && <> · Average <span className="num text-fg">{reported.reportedAverage}</span></>}
                 </p>
               )}
               <dl className="space-y-4">

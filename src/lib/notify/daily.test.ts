@@ -34,7 +34,11 @@ describe("expireSnapshots", () => {
     expect(await expireSnapshots(now)).toBe(3);
     const call = fakeDb.studentProfile.updateMany.mock.calls[0][0];
     expect(call.where).toEqual({ snapshotExpiresAt: { lte: now } });
-    expect(call.data).toEqual({ eighthMathGrade: null, scienceGrade: null, englishGrade: null, historyGrade: null, honestyConfirmedAt: null, snapshotExpiresAt: null });
+    expect(call.data).toEqual({
+      eighthMathGradeEnc: null, scienceGradeEnc: null, englishGradeEnc: null, historyGradeEnc: null,
+      eighthMathGradePlain: null, scienceGradePlain: null, englishGradePlain: null, historyGradePlain: null,
+      honestyConfirmedAt: null, snapshotExpiresAt: null,
+    });
   });
 });
 

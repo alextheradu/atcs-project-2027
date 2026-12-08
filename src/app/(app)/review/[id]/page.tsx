@@ -8,6 +8,7 @@ import { PageHeader, Section } from "@/components/ui/page";
 import { requirePageRole } from "@/lib/auth/page";
 import { DEPT_LABEL } from "@/lib/catalog/labels";
 import { db } from "@/lib/db";
+import { CLOSED_VAULT, appealGrades, canSeeAppealGrade, openVault } from "@/lib/grade-vault";
 import { canReview, canView, isDecidable, STATUS_LABEL, type AppealStatus } from "@/lib/appeals/rules";
 import { gradeLabel } from "@/lib/plans/view";
 
@@ -24,6 +25,8 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
   // Counselors read a request. Only a supervisor of the department, or an admin, decides it.
   const decides = canReview(user, appeal.department);
   const status = appeal.status as AppealStatus;
+  // The grade the student sent with this request is the one grade staff ever read, and only the people who decide it.
+  const reported = appealGrades(canSeeAppealGrade(user.id, appeal, decides) ? await openVault(appeal.studentId) : CLOSED_VAULT, appeal);
   const unmet = (appeal.unmetRules as { message: string }[] | null) ?? [];
 
   return (
@@ -46,8 +49,8 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
         <Section title="Their answers" description="Self-reported." hint="Self-reported by the student. Check these against their records.">
           <p className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-muted">
             <Badge tone="warning">Self-reported</Badge>
-            {appeal.reportedGrade && <>Grade <span className="num text-fg">{gradeLabel(appeal.reportedGrade)}</span></>}
-            {appeal.reportedAverage !== null && <>Average <span className="num text-fg">{Number(appeal.reportedAverage)}</span></>}
+            {reported.reportedGrade && <>Grade <span className="num text-fg">{gradeLabel(reported.reportedGrade)}</span></>}
+            {reported.reportedAverage !== null && <>Average <span className="num text-fg">{reported.reportedAverage}</span></>}
           </p>
           <dl className="space-y-4">
             {appeal.answers.map((a) => (

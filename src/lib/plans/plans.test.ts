@@ -176,7 +176,7 @@ describe("createPlan", () => {
 describe("clonePlan", () => {
   it("copies the entries into a new non-primary draft", async () => {
     fakeDb.plan.findFirst.mockResolvedValue(
-      plan({ entries: [{ courseId: "c1", gradeLevel: 9, status: "COMPLETED", grade: "A", credits: 5, source: "IMPORT", note: null }] }),
+      plan({ entries: [{ courseId: "c1", gradeLevel: 9, status: "COMPLETED", gradeEnc: "sealed:A", credits: 5, source: "IMPORT", note: null }] }),
     );
     fakeDb.plan.count.mockResolvedValue(1);
     const r = await plans.clonePlan("p1");
@@ -184,7 +184,7 @@ describe("clonePlan", () => {
     expect(fakeDb.plan.create).toHaveBeenCalledWith(expect.objectContaining({ data: { ownerId: "me", name: "Plan A copy", isPrimary: false } }));
     const copied = fakeDb.planEntry.createMany.mock.calls[0][0].data;
     expect(copied).toHaveLength(1);
-    expect(copied[0]).toMatchObject({ planId: "new", courseId: "c1", grade: "A" });
+    expect(copied[0]).toMatchObject({ planId: "new", courseId: "c1", gradeEnc: "sealed:A" });
     expect(copied[0]).not.toHaveProperty("overrideAppealId");
   });
 });
@@ -274,13 +274,13 @@ describe("updateEntry", () => {
   });
   it("stores a grade only for completed courses", async () => {
     await plans.updateEntry({ entryId: "e1", status: "COMPLETED", grade: "B_PLUS" });
-    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { status: "COMPLETED", grade: "B_PLUS" } });
+    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { status: "COMPLETED", gradeEnc: "sealed:B_PLUS" } });
     await plans.updateEntry({ entryId: "e1", status: "PLANNED", grade: "A" });
-    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { status: "PLANNED", grade: null } });
+    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { status: "PLANNED", gradeEnc: null } });
   });
   it("lets the student override earned credits in half steps", async () => {
     await plans.updateEntry({ entryId: "e1", credits: 6 });
-    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { grade: null, credits: 6 } });
+    expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { gradeEnc: null, credits: 6 } });
     expect((await plans.updateEntry({ entryId: "e1", credits: 5.3 })).ok).toBe(false);
     expect((await plans.updateEntry({ entryId: "e1", credits: -1 })).ok).toBe(false);
     expect((await plans.updateEntry({ entryId: "e1", credits: 31 })).ok).toBe(false);
@@ -293,7 +293,7 @@ describe("updateEntry", () => {
     fakeDb.planEntry.findFirst.mockResolvedValue({ ...entry(), course: { slug: "teacher-assistant-program" } });
     for (const credits of [2.5, 5]) {
       expect((await plans.updateEntry({ entryId: "e1", credits })).ok).toBe(true);
-      expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { grade: null, credits } });
+      expect(fakeDb.planEntry.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { gradeEnc: null, credits } });
     }
     expect((await plans.updateEntry({ entryId: "e1", credits: 10 })).ok).toBe(false);
   });

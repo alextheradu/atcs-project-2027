@@ -91,3 +91,57 @@ test("a counselor looking at a student's board is not offered the student's plac
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Ask for a placement review", exact: true })).toHaveCount(0);
 });
+
+test("a counselor reviewing a student's board never receives the student's grades", async ({ page }) => {
+  const student = `students-graded-${Date.now()}-${test.info().workerIndex}`;
+  const response = await page.request.get(`/api/dev-login?email=${student}@example.test&role=STUDENT`);
+  test.skip(response.status() === 404, "Requires DEV_AUTH=true outside production.");
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Start your board", exact: true }).click();
+  await page.getByRole("button", { name: "Add a class", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a course" });
+  await dialog.getByRole("combobox", { name: "Grade to add to", exact: true }).selectOption("9");
+  await dialog.getByRole("textbox", { name: "Search courses", exact: true }).fill("English I");
+  await dialog.getByRole("listitem").filter({ has: page.getByText("English I", { exact: true }) }).getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Added English I to 9th grade" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+
+  const tile = page.getByRole("group", { name: "English, 9th grade", exact: true }).getByRole("button", { name: /^English I, / });
+  await tile.click();
+  const sheet = page.getByRole("dialog", { name: "English I" });
+  await sheet.getByRole("combobox", { name: "Status", exact: true }).selectOption("COMPLETED");
+  await sheet.getByRole("button", { name: "Show grades", exact: true }).click();
+  // The sheet ignores a pick made while the status save is still in flight, so pick until it sticks.
+  const grade = sheet.getByRole("combobox", { name: "Grade you got", exact: true });
+  await expect(async () => {
+    await grade.selectOption("B_MINUS");
+    await expect(grade).toHaveValue("B_MINUS", { timeout: 1000 });
+  }).toPass();
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(tile).toContainText("Done, B-");
+  // The Board is editable again once the save has landed. Reloading sooner would race it.
+  await expect(page.getByRole("button", { name: "Add a class", exact: true })).toBeEnabled();
+
+  // The student still reads their own grade after a reload: it was sealed, stored, and opened again.
+  await page.reload();
+  await page.getByRole("button", { name: "Show grades", exact: true }).click();
+  await expect(tile).toContainText("Done, B-");
+  // The page data carries the grade for its owner. The same pattern must find nothing for the counselor below.
+  const gradeInData = /grade\\*":\\*"B_MINUS/;
+  expect(await page.content()).toMatch(gradeInData);
+  await page.getByRole("region", { name: "Review", exact: true }).getByRole("button", { name: "Send for review", exact: true }).click();
+  await expect(page.getByText("In review", { exact: true })).toBeVisible();
+
+  // The counselor sees the class as done, and no grade anywhere in what the server sent: not on the tile,
+  // not in the page data, and not as sealed text.
+  await signIn(page, "COUNSELOR");
+  await page.goto("/students");
+  await page.getByRole("link", { name: new RegExp(`^${student} sent`) }).click();
+  await expect(page).toHaveURL(/\/counselor\/plans\/[^/]+$/);
+  const theirs = page.getByRole("group", { name: "English, 9th grade", exact: true }).getByRole("button", { name: /^English I, / });
+  await expect(theirs).toContainText("Done");
+  await expect(theirs).not.toContainText("B-");
+  const html = await page.content();
+  expect(html).not.toMatch(gradeInData);
+  expect(html).not.toMatch(/gv1\./);
+});

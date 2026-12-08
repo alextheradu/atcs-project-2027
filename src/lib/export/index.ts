@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { appealGrades, openVault, profileGrades } from "@/lib/grade-vault";
 import { EXPORT_KEYS, type ExportKey } from "@/lib/deletion/registry";
 
 /** Most rows a long-running list will return. A note says so when a list hits it. */
@@ -35,15 +36,20 @@ const SECTIONS: Record<ExportKey, Builder> = {
 
   linkedEmails: (userId) => db.linkedEmail.findMany({ where: { userId }, select: { email: true, verifiedAt: true, createdAt: true } }),
 
-  profile: (userId) =>
-    db.studentProfile.findUnique({
+  // A person exports their own data, so their own key opens their grades. Sealed text never leaves the server.
+  profile: async (userId) => {
+    const row = await db.studentProfile.findUnique({
       where: { userId },
       select: {
-        cohort: true, gradYear: true, currentGrade: true, intendedMajor: true, eighthMath: true, eighthMathGrade: true, scienceGrade: true, englishGrade: true,
-        historyGrade: true, languageStudied: true, languageLevel: true, selfReported: true, honestyConfirmedAt: true, snapshotExpiresAt: true, planPrefs: true, createdAt: true, updatedAt: true,
+        cohort: true, gradYear: true, currentGrade: true, intendedMajor: true, eighthMath: true, eighthMathGradeEnc: true, scienceGradeEnc: true, englishGradeEnc: true,
+        historyGradeEnc: true, languageStudied: true, languageLevel: true, selfReported: true, honestyConfirmedAt: true, snapshotExpiresAt: true, planPrefs: true, createdAt: true, updatedAt: true,
         interests: { select: { slug: true, label: true } },
       },
-    }),
+    });
+    if (!row) return null;
+    const { eighthMathGradeEnc, scienceGradeEnc, englishGradeEnc, historyGradeEnc, ...rest } = row;
+    return { ...rest, ...profileGrades(await openVault(userId), { eighthMathGradeEnc, scienceGradeEnc, englishGradeEnc, historyGradeEnc }) };
+  },
 
   onboarding: (userId) => db.onboardingProgress.findUnique({ where: { userId }, select: { step: true, draft: true, completedAt: true, updatedAt: true } }),
 
@@ -57,13 +63,14 @@ const SECTIONS: Record<ExportKey, Builder> = {
       take: CAP,
       select: {
         name: true, isPrimary: true, status: true, submittedAt: true, decidedAt: true, createdAt: true, updatedAt: true,
-        entries: { orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }], select: { gradeLevel: true, status: true, grade: true, credits: true, source: true, note: true, specialCase: true, overrideAppealId: true, course: { select: { name: true, slug: true } } } },
+        entries: { orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }], select: { gradeLevel: true, status: true, gradeEnc: true, credits: true, source: true, note: true, specialCase: true, overrideAppealId: true, course: { select: { name: true, slug: true } } } },
         comments: { orderBy: { createdAt: "asc" }, select: { body: true, createdAt: true, authorId: true, author: { select: { role: true } } } },
       },
     });
+    const vault = await openVault(userId);
     return plans.map((p) => ({
       ...p,
-      entries: p.entries.map(({ course, overrideAppealId, ...e }) => ({ ...e, course: course.name, slug: course.slug, approvedByAppeal: overrideAppealId !== null })),
+      entries: p.entries.map(({ course, overrideAppealId, gradeEnc, ...e }) => ({ ...e, grade: vault.grade("PlanEntry.grade", gradeEnc), course: course.name, slug: course.slug, approvedByAppeal: overrideAppealId !== null })),
       comments: p.comments.map((c) => ({ body: c.body, createdAt: c.createdAt, by: c.authorId === userId ? "you" : (c.author?.role.toLowerCase() ?? "deleted user") })),
     }));
   },
@@ -78,12 +85,13 @@ const SECTIONS: Record<ExportKey, Builder> = {
       orderBy: { createdAt: "asc" },
       take: CAP,
       select: {
-        status: true, department: true, reportedGrade: true, reportedAverage: true, selfReported: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true, createdAt: true,
+        status: true, department: true, reportedGradeEnc: true, reportedAverageEnc: true, selfReported: true, unmetRules: true, submittedAt: true, decidedAt: true, decisionNote: true, createdAt: true,
         targetCourse: { select: { name: true } }, currentCourse: { select: { name: true } },
         answers: { select: { prompt: true, answer: true } },
       },
     });
-    return rows.map(({ targetCourse, currentCourse, ...a }) => ({ ...a, targetCourse: targetCourse.name, currentCourse: currentCourse?.name ?? null }));
+    const vault = await openVault(userId);
+    return rows.map(({ targetCourse, currentCourse, reportedGradeEnc, reportedAverageEnc, ...a }) => ({ ...a, ...appealGrades(vault, { reportedGradeEnc, reportedAverageEnc }), targetCourse: targetCourse.name, currentCourse: currentCourse?.name ?? null }));
   },
 
   importRequests: (userId) => db.importRequest.findMany({ where: { studentId: userId }, orderBy: { createdAt: "asc" }, take: CAP, select: { title: true, status: true, createdAt: true, decidedAt: true } }),

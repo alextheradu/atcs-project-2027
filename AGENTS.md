@@ -32,6 +32,7 @@ Do not run `next build` while `npm run dev` is up (dev starts reloading pages fo
 - **Never use the school logo or district branding.**
 - **Authorization is server-side**: every server action and route handler calls `requireRole()` plus ownership checks (`where: { ownerId: session.user.id }`). Hiding buttons is not security. Add a test for each.
 - **Staff roles never come from email domain.** Only `RoleGrant` rows, only `@pascack.org` addresses.
+- **Grades belong to the student.** Every grade column is sealed with `src/lib/grade-vault` and opened only with the signed-in student's own vault. Staff loaders never open one. Never store a grade in plain text, never send sealed text to the browser. See `docs/grade-vault.md`.
 - Validate all input with zod. Length-limit free text. Never log PII or full request bodies.
 - Do not encode an eligibility rule you cannot trace to the Program of Studies PDF. Use a `manual` leaf.
 - Do not guess the sending-district email domains.

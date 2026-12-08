@@ -35,6 +35,7 @@ export const USER_REFS: Record<string, UserRef> = {
   "PolicyAcceptance.userId": { how: "cascade", export: "policyAcceptances" },
   "OnboardingProgress.userId": { how: "cascade", export: "onboarding" },
   "StudentProfile.userId": { how: "cascade", export: "profile" },
+  "GradeKey.userId": { how: "cascade", export: "profile", note: "The key that seals the grades. It is never exported. The grades are, opened, with the profile, plans and placement reviews. Deleting it makes any sealed grade left in a backup unreadable." },
   "CourseAlias.createdById": { how: "setNull", export: "staffActivity" },
   "ImportRequest.studentId": { how: "cascade", export: "importRequests" },
   "ImportRequest.decidedById": { how: "scrub", export: "staffActivity" },

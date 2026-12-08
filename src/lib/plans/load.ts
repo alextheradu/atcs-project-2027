@@ -1,10 +1,11 @@
 import { db } from "@/lib/db";
+import { CLOSED_VAULT, openVault, type Vault } from "@/lib/grade-vault";
 import type { PickerCourse } from "@/lib/catalog/filter";
 import { parseRule, rulesFor, type Rule } from "@/lib/eligibility";
 import type { RequirementKind } from "@/lib/requirements";
 import type { EntryView } from "./view";
 
-function present(plan: NonNullable<Awaited<ReturnType<typeof findPlan>>>) {
+function present(plan: NonNullable<Awaited<ReturnType<typeof findPlan>>>, vault: Vault) {
   // The owner's graduating class picks the rule set when a class's requirements have changed.
   const gradYear = plan.owner.profile?.gradYear ?? null;
   const entries: EntryView[] = plan.entries.map((e) => ({
@@ -17,7 +18,7 @@ function present(plan: NonNullable<Awaited<ReturnType<typeof findPlan>>>) {
     duration: e.course.duration,
     gradeLevel: e.gradeLevel,
     status: e.status,
-    grade: e.grade,
+    grade: vault.grade("PlanEntry.grade", e.gradeEnc),
     credits: Number(e.credits),
     courseCredits: Number(e.course.credits),
     gradesOffered: e.course.gradesOffered,
@@ -39,16 +40,22 @@ const findPlan = (where: { id: string; ownerId?: string }) =>
     },
   });
 
-/** The owner's plan with its entries, or null. Ownership is part of the query. */
+/**
+ * The owner's plan with its entries and their grades, or null. Ownership is part of the query.
+ * `ownerId` must be the signed-in user: this is the only loader that opens the grades.
+ */
 export async function loadOwnedPlan(planId: string, ownerId: string) {
   const plan = await findPlan({ id: planId, ownerId });
-  return plan ? present(plan) : null;
+  return plan ? present(plan, await openVault(ownerId)) : null;
 }
 
-/** Any plan, for the counselor and admin read-only view. Callers must check the role first. */
+/**
+ * Any plan, for the counselor and admin read-only view. Callers must check the role first.
+ * Grades belong to the student, so every `grade` here is null and the vault is never opened.
+ */
 export async function loadPlanForReview(planId: string) {
   const plan = await findPlan({ id: planId });
-  return plan ? present(plan) : null;
+  return plan ? present(plan, CLOSED_VAULT) : null;
 }
 
 /**

@@ -9,7 +9,7 @@ Contributors and coding agents: start with `AGENTS.md`, then `docs/STATUS.md`.
 Requirements: Node 22, Docker (for Postgres).
 
 ```bash
-cp .env.example .env          # fill AUTH_SECRET at least (openssl rand -base64 32)
+cp .env.example .env          # fill AUTH_SECRET and GRADE_VAULT_KEY at least (openssl rand -base64 32 for each)
 docker compose up -d          # Postgres on 127.0.0.1:5433, password from POSTGRES_PASSWORD in .env
 npm ci
 npx prisma migrate dev        # apply migrations and generate the client
@@ -32,6 +32,7 @@ npm run e2e                   # Playwright, needs Postgres and DEV_AUTH=true
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres connection string. |
 | `AUTH_SECRET` | yes | `openssl rand -base64 32`. Keep it across releases or every session ends. |
+| `GRADE_VAULT_KEY` | yes | `openssl rand -base64 32`. Opens every student's sealed grades (`docs/grade-vault.md`). Keep a copy off the server. If it is lost or changed, the grades cannot be read again and the container will not start. |
 | `AUTH_URL` | yes | Public origin, for example `https://planner.example.org`. |
 | `AUTH_TRUST_HOST` | yes | `true` behind Traefik. |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | yes | Google OAuth client, see below. |

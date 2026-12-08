@@ -13,7 +13,7 @@ import { loadPickerCourses, loadPlanForReview } from "@/lib/plans/load";
 import { PLAN_STATUS_LABEL } from "@/lib/plans/view";
 import { getGraduationConfig } from "@/lib/requirements/config";
 
-/** Read-only view of any student's board for counselors and admins. */
+/** Read-only view of any student's board for counselors and admins. Grades are the student's alone and are never loaded here. */
 export default async function CounselorPlan({ params }: { params: Promise<{ id: string }> }) {
   await requirePageRole("COUNSELOR", "ADMIN");
   const { id } = await params;
@@ -27,7 +27,7 @@ export default async function CounselorPlan({ params }: { params: Promise<{ id: 
     db.interestTag.findMany({ select: { slug: true, label: true } }),
     getGraduationConfig(),
     db.user.findUnique({ where: { id: plan.ownerId }, select: { name: true, email: true } }),
-    db.studentProfile.findUnique({ where: { userId: plan.ownerId }, select: { eighthMath: true, eighthMathGrade: true, intendedMajor: true, gradYear: true, currentGrade: true } }),
+    db.studentProfile.findUnique({ where: { userId: plan.ownerId }, select: { eighthMath: true, intendedMajor: true, gradYear: true, currentGrade: true } }),
     loadComments(id),
     loadGuidance(),
   ]);

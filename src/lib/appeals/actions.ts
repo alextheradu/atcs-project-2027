@@ -6,6 +6,7 @@ import { requireRole, requireUser } from "@/lib/auth";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { ForbiddenError } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
+import { openVault } from "@/lib/grade-vault";
 import { bestFitOf } from "./fit";
 import { notify } from "@/lib/notify";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
@@ -83,10 +84,11 @@ export async function saveDraft(input: unknown): Promise<ActionResult> {
   const questions = await db.appealQuestion.findMany({ where: { id: { in: questionIds }, active: true, OR: [{ department: null }, { department: appeal.department }] } });
   const byId = new Map(questions.map((q) => [q.id, q]));
 
+  const vault = await openVault(user.id, { create: true });
   await db.$transaction(async (tx) => {
     await tx.appeal.update({
       where: { id: appeal.id },
-      data: { reportedGrade: p.data.reportedGrade ?? null, reportedAverage: p.data.reportedAverage ?? null, selfReported: true },
+      data: { reportedGradeEnc: vault.seal("Appeal.reportedGrade", p.data.reportedGrade), reportedAverageEnc: vault.seal("Appeal.reportedAverage", p.data.reportedAverage), selfReported: true },
     });
     await tx.appealAnswer.deleteMany({ where: { appealId: appeal.id } });
     // The prompt is copied, so a later edit to a question never changes what the reviewer reads.

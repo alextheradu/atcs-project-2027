@@ -97,8 +97,8 @@ describe("confirmImport", () => {
     });
     expect(r).toEqual({ ok: true, data: { added: 2, skipped: [], sentToStaff: 0 } });
     const [a, b] = fakeDb.planEntry.create.mock.calls.map((c) => c[0].data);
-    expect(a).toMatchObject({ courseId: "c1", source: "IMPORT", status: "COMPLETED", grade: "B_PLUS", credits: 6 });
-    expect(b).toMatchObject({ courseId: "c2", source: "IMPORT", status: "IN_PROGRESS", grade: null, credits: 5 });
+    expect(a).toMatchObject({ courseId: "c1", source: "IMPORT", status: "COMPLETED", gradeEnc: "sealed:B_PLUS", credits: 6 });
+    expect(b).toMatchObject({ courseId: "c2", source: "IMPORT", status: "IN_PROGRESS", gradeEnc: null, credits: 5 });
   });
 
   it("skips courses already on the plan or repeated, and never duplicates", async () => {

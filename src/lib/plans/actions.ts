@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireRole, requireUser } from "@/lib/auth";
 import { TEACHER_ASSISTANT_SLUG } from "@/lib/catalog/teacher-assistant";
 import { db } from "@/lib/db";
+import { openVault } from "@/lib/grade-vault";
+import type { Prisma } from "@/generated/prisma/client";
 import { RateLimitError, enforceLimit } from "@/lib/rate-limit";
 import {
   MAX_ENTRIES_PER_PLAN, MAX_PLANS, addEntriesSchema, addEntrySchema, id, isEditable, moveEntrySchema, nextPlanName, planName,
@@ -89,7 +91,9 @@ export async function clonePlan(planId: unknown): Promise<ActionResult<{ id: str
     if (source.entries.length > 0) {
       await tx.planEntry.createMany({
         data: source.entries.map((e) => ({
-          planId: created.id, courseId: e.courseId, gradeLevel: e.gradeLevel, status: e.status, grade: e.grade,
+          planId: created.id, courseId: e.courseId, gradeLevel: e.gradeLevel, status: e.status,
+          // Same owner, same key: the sealed grade is copied as it is, never opened.
+          gradeEnc: e.gradeEnc,
           credits: e.credits, source: e.source, note: e.note, specialCase: e.specialCase,
         })),
       });
@@ -251,11 +255,11 @@ export async function updateEntry(input: unknown): Promise<ActionResult> {
   }
 
   const status = p.data.status ?? entry.status;
-  const data: Record<string, unknown> = {};
+  const data: Prisma.PlanEntryUncheckedUpdateInput = {};
   if (p.data.status) data.status = p.data.status;
-  // A grade only makes sense once the course is completed.
-  if (status !== "COMPLETED") data.grade = null;
-  else if (p.data.grade !== undefined) data.grade = p.data.grade;
+  // A grade only makes sense once the course is completed. It is sealed with the student's own key.
+  if (status !== "COMPLETED") data.gradeEnc = null;
+  else if (p.data.grade !== undefined) data.gradeEnc = p.data.grade ? (await openVault(user.id, { create: true })).seal("PlanEntry.grade", p.data.grade) : null;
   if (p.data.credits !== undefined) data.credits = p.data.credits;
   if (p.data.specialCase !== undefined) data.specialCase = p.data.specialCase;
 

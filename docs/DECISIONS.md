@@ -313,3 +313,18 @@ Left as they are, on purpose or for the owner:
 - **The workload numbers are an estimate, not from the Program of Studies.** They only choose which option is marked and when "This year looks heavy" shows. They never hide a class or block anything. Admins edit them next to College guidance.
 - **"Fill this year" keeps no pending draft.** Nothing typed is at stake, and a lost response shows the saved Board on reload.
 - Full list of differences from the design: end of `docs/spec/15-recommendations.md`.
+
+## 2026-12-08: Grades are sealed, and only the student reads them
+
+Owner's request: post-quantum encryption on the data, and only students see their grades and transcripts. Details in `docs/grade-vault.md`.
+
+- **Envelope encryption.** One random AES-256-GCM key per student seals each grade. That key is sealed to the server's public key with X-Wing (ML-KEM-768 with X25519) from `@noble/post-quantum`. The post-quantum part is on the key wrapping because that is the part a quantum computer would break; AES-256 already holds.
+- **Hybrid, not ML-KEM alone.** ML-KEM is new. With X25519 beside it, a flaw in either one alone does not open the keys.
+- **One secret, `GRADE_VAULT_KEY`, in the environment.** Required. The container refuses to start without it or with a different one. It is not derived from `AUTH_SECRET`, so rotating sign-in secrets never touches grades.
+- **Not end to end.** The server opens grades for their owner. A key only the student holds would need a password (sign-in is Google only) and would move eligibility, export and the agent API into the browser. A stolen database or backup alone reveals nothing.
+- **Staff never read Board, transcript or onboarding grades.** This replaces the earlier behavior where a counselor saw them on the read-only board. For staff a failed class counts as completed and eligibility is judged without grades.
+- **The grade sent with a placement review is the one exception.** The student types it for the reviewer. Only the people who decide the request see it (department supervisor or admin), not counselors, and never a draft. One constant turns it off: `REVIEWERS_SEE_APPEAL_GRADE`.
+- **Values are padded and bound.** Padding hides the difference between `A` and `A_MINUS`. The student id and column name are authenticated, so sealed text cannot be moved between students or columns.
+- **Old plain columns stay for one release** as `...Plain`, emptied by the start-up step. Dropping them in the same migration would have destroyed existing grades before they were sealed.
+- **No transcript file is sealed because none is stored.** The PDF stays in the browser (2026-10 decision, unchanged).
+

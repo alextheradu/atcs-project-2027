@@ -229,6 +229,7 @@ model User {
   sessions          Session[]
   linkedEmails      LinkedEmail[]
   profile           StudentProfile?
+  gradeKey          GradeKey?
   onboarding        OnboardingProgress?
   plans             Plan[]                   @relation("PlanOwner")
   reviewedPlans     Plan[]                   @relation("PlanReviewer")
@@ -368,6 +369,17 @@ model OnboardingProgress {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// One data key per student, sealed to the server's hybrid post-quantum public key (X-Wing: ML-KEM-768 with
+/// X25519). The matching secret is GRADE_VAULT_KEY in the environment. Without this row the student's grades
+/// cannot be read, so deleting the account destroys them for good.
+model GradeKey {
+  userId    String   @id
+  sealed    Bytes
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model StudentProfile {
   id                 String       @id @default(cuid())
   userId             String       @unique
@@ -376,10 +388,16 @@ model StudentProfile {
   currentGrade       Int?
   intendedMajor      String?
   eighthMath         EighthMath?
-  eighthMathGrade    LetterGrade?
-  scienceGrade       LetterGrade?
-  englishGrade       LetterGrade?
-  historyGrade       LetterGrade?
+  /// Grades are sealed text from src/lib/grade-vault. Only the student can read them.
+  eighthMathGradeEnc String?
+  scienceGradeEnc    String?
+  englishGradeEnc    String?
+  historyGradeEnc    String?
+  /// Old plaintext columns. The start-up backfill seals them into the columns above and empties them. Drop them in a later migration.
+  eighthMathGradePlain LetterGrade? @map("eighthMathGrade")
+  scienceGradePlain    LetterGrade? @map("scienceGrade")
+  englishGradePlain    LetterGrade? @map("englishGrade")
+  historyGradePlain    LetterGrade? @map("historyGrade")
   languageStudied    String?
   languageLevel      Int?
   selfReported       Boolean      @default(true)
@@ -541,7 +559,10 @@ model PlanEntry {
   courseId         String
   gradeLevel       Int // 9 to 12
   status           EntryStatus  @default(PLANNED)
-  grade            LetterGrade?
+  /// Sealed letter grade (src/lib/grade-vault). Only the plan's owner can read it.
+  gradeEnc         String?
+  /// Old plaintext column, emptied by the start-up backfill. Drop it in a later migration.
+  gradePlain       LetterGrade? @map("grade")
   credits          Decimal      @db.Decimal(4, 1)
   source           EntrySource  @default(MANUAL)
   overrideAppealId String?
@@ -612,8 +633,12 @@ model Appeal {
   currentCourseId String?
   department      Department
   status          AppealStatus @default(DRAFT)
-  reportedGrade   LetterGrade?
-  reportedAverage Decimal?     @db.Decimal(5, 2)
+  /// Sealed (src/lib/grade-vault). Read by the student, and by the staff who can open this request once it is sent.
+  reportedGradeEnc   String?
+  reportedAverageEnc String?
+  /// Old plaintext columns, emptied by the start-up backfill. Drop them in a later migration.
+  reportedGradePlain   LetterGrade? @map("reportedGrade")
+  reportedAveragePlain Decimal?     @map("reportedAverage") @db.Decimal(5, 2)
   selfReported    Boolean      @default(true)
   unmetRules      Json         @default("[]")
   windowId        String?

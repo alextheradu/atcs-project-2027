@@ -14,7 +14,7 @@ export const REMINDER_DAYS = [7, 1] as const;
 export async function expireSnapshots(now = new Date()): Promise<number> {
   const r = await db.studentProfile.updateMany({
     where: { snapshotExpiresAt: { lte: now } },
-    data: { eighthMathGrade: null, scienceGrade: null, englishGrade: null, historyGrade: null, honestyConfirmedAt: null, snapshotExpiresAt: null },
+    data: { eighthMathGradeEnc: null, scienceGradeEnc: null, englishGradeEnc: null, historyGradeEnc: null, eighthMathGradePlain: null, scienceGradePlain: null, englishGradePlain: null, historyGradePlain: null, honestyConfirmedAt: null, snapshotExpiresAt: null },
   });
   return r.count;
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
+import { openVault } from "@/lib/grade-vault";
 import { snapshotExpiry } from "@/lib/onboarding/placement";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -30,6 +31,6 @@ export async function savePriorMath(input: unknown): Promise<Result> {
     const windows = await db.timelineEvent.findMany({ where: { kind: "APPEAL_WINDOW", audience: { in: ["ALL", "INCOMING"] } }, select: { closesAt: true } });
     expiry = { snapshotExpiresAt: snapshotExpiry(windows) };
   }
-  await db.studentProfile.update({ where: { userId: user.id }, data: { eighthMath: parsed.data.eighthMath, eighthMathGrade: parsed.data.eighthMathGrade, ...expiry } });
+  await db.studentProfile.update({ where: { userId: user.id }, data: { eighthMath: parsed.data.eighthMath, eighthMathGradeEnc: (await openVault(user.id, { create: true })).seal("StudentProfile.eighthMathGrade", parsed.data.eighthMathGrade), ...expiry } });
   return { ok: true };
 }

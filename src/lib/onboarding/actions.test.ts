@@ -106,14 +106,14 @@ describe("current student background", () => {
     expect(await actions.saveCurrentBackground({ eighthMath: "ALGEBRA_I", eighthMathGrade: "B_PLUS" })).toEqual({ ok: true, data: { start: "blank" } });
     expect(fakeDb.studentProfile.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: "u1" },
-      data: expect.objectContaining({ eighthMath: "ALGEBRA_I", eighthMathGrade: "B_PLUS" }),
+      data: expect.objectContaining({ eighthMath: "ALGEBRA_I", eighthMathGradeEnc: "sealed:B_PLUS" }),
     }));
   });
   it("keeps the math grade optional: blank or missing stores nothing", async () => {
     for (const input of [{ eighthMath: "PRE_ALGEBRA" }, { eighthMath: "PRE_ALGEBRA", eighthMathGrade: "" }, { eighthMath: "PRE_ALGEBRA", eighthMathGrade: null }]) {
       fakeDb.studentProfile.update.mockClear();
       expect((await actions.saveCurrentBackground(input)).ok).toBe(true);
-      expect(fakeDb.studentProfile.update.mock.calls[0][0].data.eighthMathGrade).toBeNull();
+      expect(fakeDb.studentProfile.update.mock.calls[0][0].data.eighthMathGradeEnc).toBeNull();
     }
   });
   it("rejects a math grade outside the grade list and writes nothing", async () => {

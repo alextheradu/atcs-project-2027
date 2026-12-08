@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requirePageUser } from "@/lib/auth/page";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
+import { openVault, profileGrades } from "@/lib/grade-vault";
 import { loadGuidance } from "@/lib/guidance/load";
 import { homeFor } from "@/lib/nav";
 import { loadComments } from "@/lib/plan-review/load";
@@ -99,22 +100,25 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const [courses, interests, config, profile, guidanceConfig, comments, workload, commented] = await Promise.all([
+  const [courses, interests, config, profile, guidanceConfig, comments, workload, commented, vault] = await Promise.all([
     loadPickerCourses(data.plan.gradYear),
     db.interestTag.findMany({ orderBy: { label: "asc" }, select: { slug: true, label: true } }),
     getGraduationConfig(),
     db.studentProfile.findUnique({
       where: { userId: user.id },
       select: {
-        eighthMath: true, eighthMathGrade: true, intendedMajor: true, currentGrade: true, planPrefs: true, scienceGrade: true, englishGrade: true,
-        historyGrade: true, languageStudied: true, languageLevel: true, interests: { select: { slug: true } },
+        eighthMath: true, eighthMathGradeEnc: true, intendedMajor: true, currentGrade: true, planPrefs: true, scienceGradeEnc: true, englishGradeEnc: true,
+        historyGradeEnc: true, languageStudied: true, languageLevel: true, interests: { select: { slug: true } },
       },
     }),
     loadGuidance(),
     loadComments(data.plan.id),
     loadWorkload(),
     db.planComment.findMany({ where: { planId: data.plan.id, entryId: { not: null } }, select: { entryId: true }, distinct: ["entryId"] }),
+    openVault(user.id),
   ]);
+  // The signed-in student's own grades, opened with their own key.
+  const grades = profileGrades(vault, profile);
   const mine = profile?.interests.map((i) => i.slug) ?? [];
   const LANGS = ["chinese", "french", "italian", "spanish"] as const;
   const studied = LANGS.find((l) => l === profile?.languageStudied) ?? null;
@@ -130,15 +134,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         interests={interests}
         rules={config.rules}
         settings={config.settings}
-        prior={{ eighthMath: profile?.eighthMath ?? null, eighthMathGrade: profile?.eighthMathGrade ?? null }}
+        prior={{ eighthMath: profile?.eighthMath ?? null, eighthMathGrade: grades.eighthMathGrade }}
         suggest={{
           prefs: parsePlanPrefs(profile?.planPrefs),
           answered: profile?.planPrefs != null,
           interests: mine,
           language: studied,
           starter: profile ? {
-            interests: mine, eighthMath: profile.eighthMath, mathGrade: profile.eighthMathGrade, scienceGrade: profile.scienceGrade, englishGrade: profile.englishGrade,
-            historyGrade: profile.historyGrade, language: studied && profile.languageLevel ? { name: studied, level: profile.languageLevel } : null,
+            interests: mine, eighthMath: profile.eighthMath, mathGrade: grades.eighthMathGrade, scienceGrade: grades.scienceGrade, englishGrade: grades.englishGrade,
+            historyGrade: grades.historyGrade, language: studied && profile.languageLevel ? { name: studied, level: profile.languageLevel } : null,
           } : null,
           workload,
           canSave: !!profile,

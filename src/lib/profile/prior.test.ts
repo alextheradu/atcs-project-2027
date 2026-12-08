@@ -26,11 +26,11 @@ beforeEach(() => {
 describe("savePriorMath", () => {
   it("saves the signed-in student's own 8th grade math and grade", async () => {
     expect(await savePriorMath({ eighthMath: "ALGEBRA_I", eighthMathGrade: "B_PLUS" })).toEqual({ ok: true });
-    expect(fakeDb.studentProfile.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { eighthMath: "ALGEBRA_I", eighthMathGrade: "B_PLUS" } });
+    expect(fakeDb.studentProfile.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { eighthMath: "ALGEBRA_I", eighthMathGradeEnc: "sealed:B_PLUS" } });
   });
   it("stores no grade when the student leaves it blank", async () => {
     await savePriorMath({ eighthMath: "PRE_ALGEBRA", eighthMathGrade: "" });
-    expect(fakeDb.studentProfile.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { eighthMath: "PRE_ALGEBRA", eighthMathGrade: null } });
+    expect(fakeDb.studentProfile.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { eighthMath: "PRE_ALGEBRA", eighthMathGradeEnc: null } });
   });
   it("gives an 8th grader's grade an expiry when the snapshot has none", async () => {
     state.user = make("INCOMING");

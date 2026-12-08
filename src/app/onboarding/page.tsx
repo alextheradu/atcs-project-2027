@@ -8,6 +8,7 @@ import { getCurrentSession, getUserSecurityPrefs } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { canUseStudentWorkspace } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
+import { openVault, profileGrades } from "@/lib/grade-vault";
 import { needsOnboarding, latestPolicies } from "@/lib/onboarding/gate";
 
 const SUMMARY: Record<string, string> = {
@@ -30,10 +31,10 @@ export default async function Onboarding() {
         currentGrade: true,
         intendedMajor: true,
         eighthMath: true,
-        eighthMathGrade: true,
-        scienceGrade: true,
-        englishGrade: true,
-        historyGrade: true,
+        eighthMathGradeEnc: true,
+        scienceGradeEnc: true,
+        englishGradeEnc: true,
+        historyGradeEnc: true,
         languageStudied: true,
         languageLevel: true,
         honestyConfirmedAt: true,
@@ -47,6 +48,7 @@ export default async function Onboarding() {
     getUserSecurityPrefs(user.id),
   ]);
 
+  const grades = profileGrades(await openVault(user.id), profile);
   const acceptedIds = new Set(acceptances.map((a) => a.documentId));
   const policiesAccepted = policies.length > 0 && policies.every((p) => acceptedIds.has(p.id));
   const reprompt = !!row?.onboardedAt && !!profile && user.role !== "ADMIN";
@@ -67,10 +69,10 @@ export default async function Onboarding() {
           ageConfirmed: !!row?.ageConfirmed13At && !!profile,
           policiesAccepted: !reprompt && policiesAccepted,
           eighthMath: profile?.eighthMath ?? "",
-          eighthMathGrade: profile?.eighthMathGrade ?? "",
-          scienceGrade: profile?.scienceGrade ?? "",
-          englishGrade: profile?.englishGrade ?? "",
-          historyGrade: profile?.historyGrade ?? "",
+          eighthMathGrade: grades.eighthMathGrade ?? "",
+          scienceGrade: grades.scienceGrade ?? "",
+          englishGrade: grades.englishGrade ?? "",
+          historyGrade: grades.historyGrade ?? "",
           languageStudied: profile?.languageStudied ?? "none",
           languageLevel: profile?.languageLevel ?? 1,
           interests: profile?.interests.map((i) => i.slug) ?? [],
