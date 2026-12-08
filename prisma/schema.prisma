@@ -240,6 +240,7 @@ model User {
   notifications     Notification[]
   notificationPrefs NotificationPreference[]
   pushSubscriptions PushSubscription[]
+  agentTokens       AgentToken[]
   deletionRequests  DeletionRequest[]
   auditEntries      AuditLog[]
   aliasesCreated    CourseAlias[]
@@ -743,10 +744,36 @@ model AuditLog {
   entityId   String?
   before     Json?
   after      Json?
+  // "agent:<token id>" when the change came in through an agent token, null for the website.
+  via        String?
   createdAt  DateTime @default(now())
 
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+enum AgentScope {
+  READ
+  WRITE
+}
+
+// A person's token for an AI agent (MCP). The agent acts as that person, with their live role, and
+// nothing more. Only a SHA-256 hash is stored, so a database leak does not leak usable tokens.
+model AgentToken {
+  id         String     @id @default(cuid())
+  userId     String
+  name       String
+  tokenHash  String     @unique
+  // The first characters of the token, shown so the owner can tell tokens apart.
+  prefix     String
+  scope      AgentScope @default(READ)
+  createdAt  DateTime   @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

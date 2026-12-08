@@ -7,7 +7,7 @@
 /** The sections of the data export. The export module must build every one of them. */
 export const EXPORT_KEYS = [
   "account", "linkedEmails", "signIns", "profile", "onboarding", "policyAcceptances", "plans", "comments",
-  "appeals", "importRequests", "notifications", "notificationPreferences", "pushDevices", "deletionRequests",
+  "appeals", "importRequests", "notifications", "notificationPreferences", "pushDevices", "agentTokens", "deletionRequests",
   "auditTrail", "staffActivity",
 ] as const;
 export type ExportKey = (typeof EXPORT_KEYS)[number];
@@ -47,6 +47,7 @@ export const USER_REFS: Record<string, UserRef> = {
   "Notification.userId": { how: "cascade", export: "notifications" },
   "NotificationPreference.userId": { how: "cascade", export: "notificationPreferences" },
   "PushSubscription.userId": { how: "cascade", export: "pushDevices", note: "Keys are never exported." },
+  "AgentToken.userId": { how: "cascade", export: "agentTokens", note: "The token and its hash are never exported." },
   "DeletionRequest.userId": { how: "setNull", export: "deletionRequests", note: "Keeps only the email hash." },
   "AuditLog.actorId": { how: "setNull", export: "auditTrail", note: "The actor label is rewritten to the deleted user label." },
 };

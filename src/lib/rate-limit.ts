@@ -49,6 +49,10 @@ export const LIMITS = {
   import: { limit: 10, windowMs: 60 * 60_000 },
   export: { limit: 5, windowMs: 60 * 60_000 },
   deletion: { limit: 5, windowMs: 60 * 60_000 },
+  /** Calls per agent token. The per-action buckets above still apply on top. */
+  agent: { limit: 300, windowMs: 5 * 60_000 },
+  /** Requests with a bad or missing agent token, per IP. */
+  agentAuth: { limit: 20, windowMs: 10 * 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export type LimitName = keyof typeof LIMITS;

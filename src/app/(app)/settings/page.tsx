@@ -9,6 +9,9 @@ import { getUserSecurityPrefs } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { SecuritySettings } from "@/components/settings/security-settings";
+import { AgentTokens } from "@/components/settings/agent-tokens";
+import { getAgentAccess } from "@/lib/auth/agent";
+import { agentAccessAllows, isExpired } from "@/lib/auth/agent-token";
 import { DataControls, type OpenDeletion } from "@/components/settings/data-controls";
 import { db } from "@/lib/db";
 import { KINDS, defaultPref, kindsFor, type Pref } from "@/lib/notify/policy";
@@ -65,6 +68,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     source: openRequest.source === "guardian" ? "guardian" : "self",
     scheduledOn: openRequest.scheduledFor?.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) ?? null,
   };
+  // Agent tokens show only to people an admin has allowed to connect an agent.
+  const agents = tab === "security" && agentAccessAllows(await getAgentAccess(), user.role);
+  const tokens = agents
+    ? await db.agentToken.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, prefix: true, scope: true, lastUsedAt: true, expiresAt: true } })
+    : [];
+  const shortDate = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const prefs = Object.fromEntries(KINDS.map((k) => [k, defaultPref(k)])) as Record<string, Pref>;
   for (const p of saved) prefs[p.kind] = { inApp: true, email: p.email, push: p.push };
 
@@ -76,6 +85,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       {tab === "security" ? (
         <div className="space-y-14">
           <SecuritySettings initial={security} />
+          {agents && (
+            <AgentTokens
+              tokens={tokens.map((t) => ({
+                id: t.id, name: t.name, prefix: t.prefix, scope: t.scope, expired: isExpired(t.expiresAt),
+                expires: shortDate(t.expiresAt), lastUsed: t.lastUsedAt ? shortDate(t.lastUsedAt) : null,
+              }))}
+            />
+          )}
         </div>
       ) : (
         <div className="space-y-14">

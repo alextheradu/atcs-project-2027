@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
+import { agentContext } from "./agent-context";
 import { auth } from "./config";
 import { currentSession } from "./current-session";
 import { assertRole, type SessionUser } from "./guards";
@@ -29,8 +30,7 @@ export const getUserSecurityPrefs = cache(async (userId: string) => {
   };
 });
 
-/** The signed-in user or null. Reads cookies, so call it behind a Suspense boundary. */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+const sessionUser = cache(async (): Promise<SessionUser | null> => {
   // Auth.js generates random values before touching request data. Opt out of prerendering first.
   await connection();
   const session = await auth();
@@ -38,6 +38,14 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!u?.id) return null;
   return { id: u.id, email: u.email, name: u.name ?? null, role: u.role, departments: u.departments };
 });
+
+/**
+ * The signed-in user or null. Reads cookies, so call it behind a Suspense boundary.
+ * Inside an agent request (see ./agent-context) it is the person whose token the agent presented.
+ */
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  return agentContext()?.user ?? sessionUser();
+}
 
 export async function requireUser(): Promise<SessionUser> {
   return assertRole(await getCurrentUser(), ["STUDENT", "INCOMING", "COUNSELOR", "SUPERVISOR", "ADMIN"]);

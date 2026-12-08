@@ -96,6 +96,8 @@ const SECTIONS: Record<ExportKey, Builder> = {
   pushDevices: async (userId) =>
     (await db.pushSubscription.findMany({ where: { userId }, select: { endpoint: true, userAgent: true, createdAt: true, lastSeenAt: true } })).map((d) => ({ service: host(d.endpoint), userAgent: d.userAgent, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt })),
 
+  agentTokens: (userId) => db.agentToken.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { name: true, scope: true, createdAt: true, lastUsedAt: true, expiresAt: true } }),
+
   deletionRequests: (userId) => db.deletionRequest.findMany({ where: { userId }, orderBy: { requestedAt: "asc" }, select: { source: true, status: true, requestedAt: true, confirmedAt: true, scheduledFor: true, cancelledAt: true, completedAt: true } }),
 
   auditTrail: async (userId) =>

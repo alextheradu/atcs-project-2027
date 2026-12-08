@@ -46,6 +46,7 @@ Do not run `next build` while `npm run dev` is up (dev starts reloading pages fo
 - Figtree for everything, no mono font. `.num` gives tabular figures for credits and grades. Section titles use `.eyebrow` (15px semibold).
 - Students have two places, Board (`/board`) and Classes (`/courses`); staff add Students (`/students`) and Admin (`/admin`, tabs by role). The nav and the name menu come from `src/lib/nav.ts`. Do not add a nav item for a new feature: put it where the student already is.
 - Editable input uses `useDraftState` under the signed-in `DraftProvider`, keyed by resource, so reloads and deployments preserve unsaved work. Clear only the revision the server acknowledged with `draft.commit(submitted)`; retain newer typing and failed saves. Use `useState` for temporary UI such as expanded rows. See `docs/deployments.md`.
+- AI agents reach the app through `POST /api/mcp` as the token's owner, by calling server actions. A new server action must be added as a tool in `src/lib/mcp/tools/` or to the exclusion list in `tools.test.ts`. See `docs/mcp.md`.
 - Credits are `Decimal`. Never use floating point for credit math (use a decimal or integer tenths helper).
 - Commit only when the owner asks. Small, focused commits when asked.
 

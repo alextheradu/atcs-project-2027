@@ -93,5 +93,6 @@ Everything that matters is in Postgres. Turn on Dokploy's scheduled database bac
 
 - Every server action and route handler checks the role and ownership on the server. Hidden buttons are never the only guard.
 - Staff roles come only from role grants for `@pascack.org` addresses, never from an email domain alone.
+- AI agents connect at `/api/mcp` with a token a person makes in Settings. The agent acts as that person, through the same checks as the website. An admin chooses who may use it (default: admins only). See `docs/mcp.md`.
 - Content Security Policy and other headers are set in `next.config.ts`. Why scripts still allow inline code is in `docs/DECISIONS.md`.
 - Never commit real student data. Transcript fixtures in `fixtures/` are synthetic, and `docs/source/` is gitignored.

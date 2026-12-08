@@ -1,3 +1,4 @@
+import { agentContext } from "@/lib/auth/agent-context";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -20,6 +21,7 @@ export interface AuditEntry {
 
 /** Writes an audit row. Pass a transaction client to keep it atomic with the change. */
 export async function writeAudit(entry: AuditEntry, tx: Tx = db) {
+  const agent = agentContext();
   await tx.auditLog.create({
     data: {
       actorId: entry.actor?.id ?? null,
@@ -29,6 +31,8 @@ export async function writeAudit(entry: AuditEntry, tx: Tx = db) {
       entityId: entry.entityId ?? null,
       before: entry.before ?? undefined,
       after: entry.after ?? undefined,
+      // Changes made through an agent token say so, and name the token.
+      via: agent ? `agent:${agent.tokenId}` : null,
     },
   });
 }
