@@ -10,14 +10,14 @@ import { AddCoursePanel, type PanelCourse } from "@/components/planner/add-cours
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { GRADES, KIND_NOUN, ROWS, buildBoard, emptyPastGrades, statusSentence, type BoardRow, type Grade, type RowKey, type Spot } from "@/lib/board";
+import { GRADES, KIND_NOUN, ROWS, buildBoard, emptyPastGrades, rowFor, statusSentence, type BoardRow, type Grade, type RowKey, type Spot } from "@/lib/board";
 import { TEACHER_ASSISTANT_SLUG, type TeacherAssistantCredits } from "@/lib/catalog/teacher-assistant";
 import { formatCredits, fromTenths, toTenths } from "@/lib/credits";
 import { TONE_MEANING, type EvalResult, type StudentPrior } from "@/lib/eligibility";
 import type { GuidanceConfig } from "@/lib/guidance";
 import { describeWarning, type PlanWarning } from "@/lib/plan-warnings";
 import { PLAN_STATUS_LABEL, type EntryView } from "@/lib/plans/view";
-import { DEFAULT_PREFS, TIMES, TIME_LABEL, picksFor, recommend, timeFor, type Core, type PlanPrefs, type Push, type Recommendation, type Suggestion, type Workload } from "@/lib/recommend";
+import { DEFAULT_PREFS, TIMES, TIME_LABEL, picksFor, recommend, timeFor, type AboutForm, type Core, type PlanPrefs, type Push, type Recommendation, type Suggestion, type Workload } from "@/lib/recommend";
 import { saveAnswers as saveAnswersAction, savePlanPrefs } from "@/lib/recommend/actions";
 import type { StarterInput } from "@/lib/starter-plan";
 import type { GraduationSettings, RequirementKind, RequirementRuleInput } from "@/lib/requirements";
@@ -57,6 +57,10 @@ export interface BoardProps {
     interests: string[];
     language: string | null;
     starter: StarterInput | null;
+    /** The answers from onboarding, editable from "My answers". */
+    about: AboutForm;
+    /** An 8th grader, whose reported grades expire. */
+    incoming: boolean;
     workload: Workload;
     /** There is a profile to save answers to. */
     canSave: boolean;
@@ -386,7 +390,9 @@ export function Board(props: BoardProps) {
   const [answered, setAnswered] = useState(sg?.answered ?? false);
   const [prefError, setPrefError] = useState<string | null>(null);
   const [, startPrefs] = useTransition();
-  const [panel, setPanel] = useState<{ focus: { grade: Grade; row: RowKey } | null } | null>(null);
+  const [panel, setPanel] = useState<{ focus: { grade: Grade; row: RowKey } | null; ask?: boolean } | null>(null);
+  // The class being swapped: the class list opens for its row and year, and the pick takes its place.
+  const [swapId, setSwapId] = useState<string | null>(null);
   const rec = useMemo(() => {
     if (!sg) return null;
     const spots = rows.flatMap((r) => GRADES.flatMap((g) => r.cells[g].spots));
@@ -423,7 +429,7 @@ export function Board(props: BoardProps) {
   }
   async function saveAnswers(a: Answers): Promise<string | null> {
     const next: PlanPrefs = { time: a.time, push: a.push, wanted: a.wanted };
-    const r = await saveAnswersAction({ prefs: next, interests: a.interests });
+    const r = await saveAnswersAction({ prefs: next, interests: a.interests, about: { ...a.about, languageLevel: a.about.languageStudied === "none" ? null : a.about.languageLevel } });
     if (!r.ok) return r.error;
     setPrefs(next);
     setMyInterests(a.interests);
@@ -500,6 +506,13 @@ export function Board(props: BoardProps) {
       )}
     </div>
   ) : null;
+  const swapEntry = ed.entries.find((e) => e.id === swapId) ?? null;
+  // Planned classes only. One with comments keeps its comments by going through Remove, which asks first.
+  const canSwap = (e: EntryView) => ed.canEdit && e.status === "PLANNED" && !commented.has(e.id);
+  const swapTo = (id: string, slug: string) => {
+    const c = courseBySlug.get(slug);
+    if (c) ed.actions.swap(id, c);
+  };
   const pick = (s: Spot) => setAdd({ grade: s.gradeLevel, requirement: { kind: s.kind, label: KIND_NOUN[s.kind] } });
   const addTo = (row: BoardRow, grade: Grade) => setAdd({ grade, requirement: null, subject: { row: row.key, label: row.label } });
 
@@ -554,7 +567,10 @@ export function Board(props: BoardProps) {
             </p>
             {prefError && <p role="alert" className="mt-1 text-sm text-red">{prefError}</p>}
           </div>
-          <Button variant="primary" onClick={() => sug.open(null)}>{markedCount > 0 ? "See suggestions" : "Suggest classes"}</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {sug.canSave && <Button onClick={() => setPanel({ focus: null, ask: true })}>My answers</Button>}
+            <Button variant="primary" onClick={() => sug.open(null)}>{markedCount > 0 ? "See suggestions" : "Suggest classes"}</Button>
+          </div>
         </aside>
       )}
 
@@ -646,7 +662,7 @@ export function Board(props: BoardProps) {
         busy={!ed.editable}
         grade={add?.grade ?? start}
         onGradeChange={(g) => setAdd((a) => (a ? { ...a, grade: g } : a))}
-        onClose={() => setAdd(null)}
+        onClose={() => { setAdd(null); setSwapId(null); }}
         courses={courses}
         inPlan={ed.inPlan}
         placements={ed.placements}
@@ -658,6 +674,7 @@ export function Board(props: BoardProps) {
         requirement={add?.requirement ?? null}
         subject={add?.subject ?? null}
         onClearRequirement={() => setAdd((a) => (a ? { ...a, requirement: null, subject: null } : a))}
+        replacing={add && swapEntry ? { name: swapEntry.name, onPick: (c) => { ed.actions.swap(swapEntry.id, c); setSwapId(null); setAdd(null); } } : null}
       />
       {sug && (
         <SuggestPanel
@@ -671,6 +688,9 @@ export function Board(props: BoardProps) {
           courses={courses}
           canSave={sug.canSave}
           answered={answered}
+          about={sg!.about}
+          ask={panel?.ask}
+          incoming={sg!.incoming}
           emptyPast={emptyPast}
           busy={!ed.editable}
           notice={saveNotice}
@@ -678,6 +698,7 @@ export function Board(props: BoardProps) {
             const c = courseBySlug.get(s.slug);
             if (c && !ed.inPlan.has(c.id)) ed.actions.add(c, s.grade);
           }}
+          onSwap={(s) => s.replaces && swapTo(s.replaces, s.slug)}
           onFill={fill}
           onPush={(subject: Core, push: Push | null) => savePrefs({ ...prefs, push: { ...prefs.push, [subject]: push ?? undefined } })}
           onPickOther={(grade, row) => {
@@ -705,6 +726,13 @@ export function Board(props: BoardProps) {
         firstOpenGrade={nowGrade ?? 9}
         showGrades={showGrades}
         onShowGrades={() => setShowGrades(true)}
+        onSwap={openEntry && canSwap(openEntry) ? () => {
+          const row = ROWS.find((r) => r.key === rowFor(openEntry.tags, openEntry.department))!;
+          setSwapId(openEntry.id);
+          setOpenId(null);
+          setAdd({ grade: openEntry.gradeLevel as Grade, requirement: null, subject: { row: row.key, label: row.label } });
+        } : undefined}
+        higher={openEntry && canSwap(openEntry) ? (rec?.suggestions ?? []).filter((s) => s.replaces === openEntry.id).map((s) => ({ slug: s.slug, name: s.name, reason: s.reason, onSwap: () => { swapTo(openEntry.id, s.slug); setOpenId(null); } })) : []}
         onAddCourse={(slug, grade) => {
           const c = courses.find((x) => x.slug === slug);
           if (c && !ed.inPlan.has(c.id)) ed.actions.add(c, grade);

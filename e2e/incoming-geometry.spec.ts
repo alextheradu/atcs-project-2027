@@ -16,10 +16,8 @@ test("an 8th grader in Geometry gets Algebra II, sees placement tests, and marks
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
 
-  // The other grades are optional and start folded away.
+  // The other grades are optional and in plain sight.
   await expect(page.getByRole("heading", { name: "Tell us about you", exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Science grade", exact: true })).toBeHidden();
-  await page.getByText("Add your other grades (optional)", { exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Science grade", exact: true })).toBeVisible();
 
   await page.getByRole("combobox", { name: "Math in 8th grade", exact: true }).selectOption("GEOMETRY");

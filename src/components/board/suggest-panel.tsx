@@ -10,8 +10,9 @@ import { ROWS, type Grade, type RowKey } from "@/lib/board";
 import { formatCredits } from "@/lib/credits";
 import {
   CORE, CORE_LABEL, MAX_WANTED, PUSHES, PUSH_LABEL, TIMES, TIME_LABEL, picksFor,
-  type Core, type PlanPrefs, type Push, type Recommendation, type Suggestion, type Time,
+  type AboutForm, type Core, type PlanPrefs, type Push, type Recommendation, type Suggestion, type Time,
 } from "@/lib/recommend";
+import { GRADE_OPTIONS } from "@/lib/plans/view";
 import { cn } from "@/lib/utils";
 
 const ordinal = (g: number) => `${g}th`;
@@ -26,7 +27,8 @@ const BLOCKED_TEXT = {
   language: "needs a language. Add a language class to your board first.",
 } as const;
 
-export interface Answers { interests: string[]; time: PlanPrefs["time"]; push: PlanPrefs["push"]; wanted: string[] }
+export interface Answers { interests: string[]; time: PlanPrefs["time"]; push: PlanPrefs["push"]; wanted: string[]; about: AboutForm }
+const LANGUAGES = ["chinese", "french", "italian", "spanish"];
 
 interface Props {
   open: boolean;
@@ -43,11 +45,19 @@ interface Props {
   canSave: boolean;
   /** The student has answered the questions at least once. */
   answered: boolean;
+  /** The answers from onboarding, so they can be changed here. */
+  about: AboutForm;
+  /** Opened straight to the questions, from "My answers" on the Board. */
+  ask?: boolean;
+  /** An 8th grader's reported grades are deleted after the first appeal cycle. The form says so. */
+  incoming?: boolean;
   /** Finished years with nothing on the Board. */
   emptyPast: Grade[];
   busy: boolean;
   notice?: React.ReactNode;
   onAdd: (s: Suggestion) => void;
+  /** Puts a higher level in place of the planned class it names (`s.replaces`). */
+  onSwap: (s: Suggestion) => void;
   onFill: (grade: Grade) => void;
   onPush: (subject: Core, push: Push | null) => void;
   onPickOther: (grade: Grade, row: RowKey) => void;
@@ -73,7 +83,19 @@ function Seg<T extends string>({ label, value, options, onChange, disabled }: { 
   );
 }
 
-function SuggestionRow({ s, busy, onAdd }: { s: Suggestion; busy: boolean; onAdd: (s: Suggestion) => void }) {
+function GradePick({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-[13px] text-muted">{label}</span>
+      <select className="input bg-fill-2" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Not sure yet</option>
+        {GRADE_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function SuggestionRow({ s, busy, onAdd, onSwap }: { s: Suggestion; busy: boolean; onAdd: (s: Suggestion) => void; onSwap: (s: Suggestion) => void }) {
   return (
     <li className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0">
@@ -95,18 +117,26 @@ function SuggestionRow({ s, busy, onAdd }: { s: Suggestion; busy: boolean; onAdd
           </p>
         )}
       </div>
-      <Button size="sm" variant={s.marked ? "primary" : "default"} aria-disabled={busy || undefined} aria-label={`Add ${s.name} to ${ordinal(s.grade)} grade`} onClick={() => !busy && onAdd(s)}>
-        Add
-      </Button>
+      {s.replaces ? (
+        <Button size="sm" aria-disabled={busy || undefined} aria-label={`Swap in ${s.name} for ${ordinal(s.grade)} grade`} onClick={() => !busy && onSwap(s)}>Swap</Button>
+      ) : (
+        <Button size="sm" variant={s.marked ? "primary" : "default"} aria-disabled={busy || undefined} aria-label={`Add ${s.name} to ${ordinal(s.grade)} grade`} onClick={() => !busy && onAdd(s)}>
+          Add
+        </Button>
+      )}
     </li>
   );
 }
 
 /** The optional questions. One screen, saved together, kept as a draft if the page reloads. */
-function Questions({ initial, interestTags, courses, future, first, onDone, onSave }: {
-  initial: Answers; interestTags: Props["interestTags"]; courses: Props["courses"]; future: Grade[]; first: boolean; onDone: () => void; onSave: Props["onSaveAnswers"];
+function Questions({ initial, interestTags, courses, future, first, incoming, onDone, onSave }: {
+  initial: Answers; interestTags: Props["interestTags"]; courses: Props["courses"]; future: Grade[]; first: boolean; incoming: boolean; onDone: () => void; onSave: Props["onSaveAnswers"];
 }) {
-  const [a, setA, draft] = useDraftState<Answers>("suggest:answers", initial);
+  // The key carries the shape: a draft saved before the onboarding answers moved in here has no `about`.
+  const [a, setA, draft] = useDraftState<Answers>("suggest:answers:2", initial);
+  const about = (k: keyof AboutForm, v: string | number) => setA({ ...a, about: { ...a.about, [k]: v } });
+  // Science, English and history grades from 8th grade only matter while 9th grade is still ahead.
+  const ninthAhead = future.includes(9);
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -148,6 +178,59 @@ function Questions({ initial, interestTags, courses, future, first, onDone, onSa
               {t.label}
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-1.5">
+          <h3 className="eyebrow">What do you want to study or work in?</h3>
+          <Hint label="About your goal">It only adds college tips under your board. Leave it empty if you are undecided.</Hint>
+        </div>
+        <input className="input bg-fill-2" aria-label="Intended major or career" maxLength={120} placeholder="For example: nursing, engineering, undecided" value={a.about.intendedMajor} onChange={(e) => about("intendedMajor", e.target.value)} />
+      </section>
+
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-1.5">
+          <h3 className="eyebrow">Before high school</h3>
+          <Hint label="About these answers">
+            Self-reported and private: only you can see the grades. {ninthAhead ? "An A- or better adds a higher level, like Honors, to your 9th grade options. The school still decides your real placement. " : ""}
+            {incoming ? "The grades are deleted at the end of your first appeal cycle." : "Math classes use your 8th grade math to check what you can take."}
+          </Hint>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block space-y-1">
+            <span className="text-[13px] text-muted">8th grade math</span>
+            <select className="input bg-fill-2" value={a.about.eighthMath} onChange={(e) => about("eighthMath", e.target.value)}>
+              <option value="">Choose one</option>
+              <option value="ALGEBRA_I">Algebra I</option>
+              <option value="PRE_ALGEBRA">Pre-Algebra or Math 8</option>
+              <option value="GEOMETRY">Geometry</option>
+              <option value="UNSURE">Not sure</option>
+            </select>
+          </label>
+          <GradePick label="Math grade" value={a.about.eighthMathGrade} onChange={(v) => about("eighthMathGrade", v)} />
+          {ninthAhead && (
+            <>
+              <GradePick label="English grade" value={a.about.englishGrade} onChange={(v) => about("englishGrade", v)} />
+              <GradePick label="History grade" value={a.about.historyGrade} onChange={(v) => about("historyGrade", v)} />
+              <GradePick label="Science grade" value={a.about.scienceGrade} onChange={(v) => about("scienceGrade", v)} />
+            </>
+          )}
+          <label className={cn("block space-y-1", ninthAhead ? "" : "col-start-1")}>
+            <span className="text-[13px] text-muted">World language</span>
+            <select className="input bg-fill-2" value={a.about.languageStudied} onChange={(e) => about("languageStudied", e.target.value)}>
+              <option value="none">None</option>
+              {LANGUAGES.map((l) => <option key={l} value={l}>{l[0].toUpperCase() + l.slice(1)}</option>)}
+            </select>
+          </label>
+          {a.about.languageStudied !== "none" && (
+            <label className="block space-y-1">
+              <span className="text-[13px] text-muted">Level you finished</span>
+              <select className="input bg-fill-2" value={a.about.languageLevel} onChange={(e) => about("languageLevel", Number(e.target.value))}>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Level {n}</option>)}
+              </select>
+            </label>
+          )}
         </div>
       </section>
 
@@ -231,12 +314,12 @@ function Questions({ initial, interestTags, courses, future, first, onDone, onSa
 }
 
 /** Suggested classes for the years ahead, and the optional questions behind them. */
-export function SuggestPanel({ open, focus, onClose, rec, prefs, myInterests, interestTags, courses, canSave, answered, emptyPast, busy, notice, onAdd, onFill, onPush, onPickOther, onSaveAnswers }: Props) {
+export function SuggestPanel({ open, focus, onClose, rec, prefs, myInterests, interestTags, courses, canSave, answered, about, ask = false, incoming = false, emptyPast, busy, notice, onAdd, onSwap, onFill, onPush, onPickOther, onSaveAnswers }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
   // The first visit starts with the questions. They can be skipped.
   const [skipped, setSkipped] = useState(false);
-  const questions = canSave && !focus && (asking || (!answered && !skipped));
+  const questions = canSave && !focus && (asking || ask || (!answered && !skipped));
 
   useEffect(() => {
     const d = ref.current;
@@ -250,7 +333,7 @@ export function SuggestPanel({ open, focus, onClose, rec, prefs, myInterests, in
   const grades = focus ? [focus.grade] : future;
   const focusCore = focus ? CORE_OF_ROW[focus.row] : undefined;
   const blocked = (Object.entries(rec.blocked) as [Core, keyof typeof BLOCKED_TEXT][]).filter(([s]) => !focus || s === focusCore);
-  const title = questions ? "A few questions" : focus ? `${ROW_LABEL[focus.row]}, ${ordinal(focus.grade)} grade` : "Suggested classes";
+  const title = questions ? (answered || ask ? "My answers" : "A few questions") : focus ? `${ROW_LABEL[focus.row]}, ${ordinal(focus.grade)} grade` : "Suggested classes";
 
   return (
     <dialog
@@ -274,12 +357,13 @@ export function SuggestPanel({ open, focus, onClose, rec, prefs, myInterests, in
           <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 pb-8">
             {questions ? (
               <Questions
-                initial={{ interests: myInterests, time: prefs.time, push: prefs.push, wanted: prefs.wanted }}
+                initial={{ interests: myInterests, time: prefs.time, push: prefs.push, wanted: prefs.wanted, about }}
+                incoming={incoming}
                 interestTags={interestTags}
                 courses={courses}
                 future={future}
                 first={!answered}
-                onDone={() => { setAsking(false); setSkipped(true); }}
+                onDone={() => { setAsking(false); setSkipped(true); if (ask) onClose(); }}
                 onSave={onSaveAnswers}
               />
             ) : (
@@ -317,7 +401,7 @@ export function SuggestPanel({ open, focus, onClose, rec, prefs, myInterests, in
                       {rows.map((r) => (
                         <div key={r} className={`subject-${r}`}>
                           {!focus && <p className="ink text-[13px] font-bold">{ROW_LABEL[r]}</p>}
-                          <ul>{mine.filter((s) => s.row === r).map((s) => <SuggestionRow key={s.slug} s={s} busy={busy} onAdd={onAdd} />)}</ul>
+                          <ul>{mine.filter((s) => s.row === r).map((s) => <SuggestionRow key={s.slug} s={s} busy={busy} onAdd={onAdd} onSwap={onSwap} />)}</ul>
                         </div>
                       ))}
                     </section>

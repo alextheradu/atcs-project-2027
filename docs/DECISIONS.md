@@ -2,6 +2,15 @@
 
 Settled choices and deviations from the original spec. Add a dated entry when you make a new one. Do not re-litigate without the owner.
 
+## 2026-12-09 (answers after onboarding, swapping classes, world language test)
+
+- **Onboarding answers are changed from the Board, in the questions sheet.** No new page and no nav item. "My answers" sits beside "See suggestions" and opens the same sheet, which now also holds the intended major, 8th grade math and its grade, the English, history and science grades, and the language studied. One action saves it all: `saveAnswers` takes an optional `about` (`aboutSchema` in `src/lib/recommend/prefs.ts`). `about` is saved whole, so a field left out is cleared. Grades are sealed with the student's vault. An 8th grader's new grade gets a snapshot expiry when none is set, the same as `savePriorMath`.
+- **English, history and science grades show only while 9th grade is ahead.** They only feed the 9th grade higher level option. Math and language stay for everyone.
+- **A strong reported grade offers Honors as a swap, never as the pre-filled class.** The starter draft still fills 9th grade with the usual start. When that class is still planned and the reported grade is A- or better, the higher level the starter plan already computes (`stretch`) appears on the class sheet and in the suggestions panel with a Swap button (`Suggestion.replaces`). It is never marked, so "Fill this year" ignores it. The A- line is the existing suggestion heuristic, not an eligibility rule. The school decides placement.
+- **Any planned class can be swapped.** "Swap for another class" on the class sheet opens the class list for that subject and year. The swap is add then remove with the existing actions, so a failure half way leaves both classes, never neither. A class with comments has no Swap button, since removing it detaches the comments. Hand-set credits and a special case on the old class are not carried over.
+- **Onboarding shows the other grades in the open.** They were folded under "Add your other grades (optional)" and easy to miss.
+- **World language is listed as a placement test, on the owner's word.** Same footing as English and history on 2026-12-08: the PDF only describes the recommendation to continue and the Honors self-nomination (p. 46), so the tab says a test exists and nothing about format, dates or scores. This replaces "World language stays no test" below.
+
 ## 2026-12-08 (English and history placement tests)
 
 - **English and history are listed as placement tests, on the owner's word.** The Placement tests tab said "no test" for both. The owner, a student in the district, says incoming 9th graders sit a test in each. The PDF does not describe either one: it only says departments use their own assessments "in certain instances" (p. 11) and that Honors is by recommendation (p. 15, p. 23). So the tab says a test exists, keeps the recommendation line, and says nothing about format, dates or scores. World language stays "no test" (p. 46). Still information only: no result is stored and nothing is checked against one.

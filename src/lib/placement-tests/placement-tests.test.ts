@@ -16,12 +16,12 @@ describe("placement tests for incoming 9th graders", () => {
       expect(placementInfoFor(v).slice(0, 2).map((p) => p.key)).toEqual(["math-honors", "math-accelerate"]);
     }
   });
-  it("math, science, English and social studies have a test, world language does not", () => {
-    expect(allPlacementInfo().filter((p) => p.test).map((p) => p.key)).toEqual(["math-honors", "math-accelerate", "science", "english", "social"]);
-    expect(allPlacementInfo().filter((p) => !p.test).map((p) => p.key)).toEqual(["math-geometry", "language"]);
+  it("math, science, English, social studies and world language have a test", () => {
+    expect(allPlacementInfo().filter((p) => p.test).map((p) => p.key)).toEqual(["math-honors", "math-accelerate", "science", "english", "social", "language"]);
+    expect(allPlacementInfo().filter((p) => !p.test).map((p) => p.key)).toEqual(["math-geometry"]);
   });
-  it("does not describe the English or social studies test, which the Program of Studies leaves out", () => {
-    for (const key of ["english", "social"]) {
+  it("does not describe the English, social studies or world language test, which the Program of Studies leaves out", () => {
+    for (const key of ["english", "social", "language"]) {
       const p = allPlacementInfo().find((x) => x.key === key)!;
       expect(p.title.toLowerCase()).not.toContain("no test");
       expect(p.what).toContain("does not describe");

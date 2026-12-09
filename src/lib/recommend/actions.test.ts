@@ -11,7 +11,7 @@ vi.mock("@/lib/audit", () => ({ writeAudit: vi.fn() }));
 
 const fakeDb = vi.hoisted(() => {
   const m = () => ({ findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), upsert: vi.fn() });
-  const db = { studentProfile: m(), course: m(), interestTag: m(), appSetting: m(), $transaction: vi.fn() };
+  const db = { studentProfile: m(), course: m(), interestTag: m(), appSetting: m(), timelineEvent: m(), $transaction: vi.fn() };
   return db;
 });
 vi.mock("@/lib/db", () => ({ db: fakeDb }));
@@ -31,6 +31,7 @@ beforeEach(() => {
   fakeDb.course.findMany.mockResolvedValue([{ slug: "robotics" }]);
   fakeDb.interestTag.findMany.mockResolvedValue([{ id: "t1" }]);
   fakeDb.appSetting.findUnique.mockResolvedValue(null);
+  fakeDb.timelineEvent.findMany.mockResolvedValue([]);
 });
 
 const calls: [string, () => Promise<unknown>][] = [
@@ -94,6 +95,37 @@ describe("saveAnswers", () => {
       where: { userId: "me" },
       data: { planPrefs: { time: { "12": "LOTS" }, push: {}, wanted: ["robotics"] }, interests: { set: [{ id: "t1" }] } },
     });
+  });
+  it("changes the onboarding answers too, with every grade sealed", async () => {
+    const about = { intendedMajor: " nursing ", eighthMath: "ALGEBRA_I", eighthMathGrade: "A", scienceGrade: "", englishGrade: "A_MINUS", historyGrade: null, languageStudied: "spanish", languageLevel: 2 };
+    expect(await actions.saveAnswers({ prefs: {}, interests: [], about })).toEqual({ ok: true });
+    expect(fakeDb.studentProfile.update.mock.calls[0][0].data).toMatchObject({
+      intendedMajor: "nursing", eighthMath: "ALGEBRA_I", eighthMathGradeEnc: "sealed:A", scienceGradeEnc: null, englishGradeEnc: "sealed:A_MINUS", historyGradeEnc: null,
+      languageStudied: "spanish", languageLevel: 2,
+    });
+    expect(fakeDb.studentProfile.update.mock.calls[0][0].data).not.toHaveProperty("snapshotExpiresAt");
+    expect(JSON.stringify(fakeDb.studentProfile.update.mock.calls[0][0].data)).not.toContain('"A_MINUS"');
+  });
+  it("clears what the student emptied", async () => {
+    await actions.saveAnswers({ prefs: {}, interests: [], about: { languageStudied: "none", languageLevel: 3 } });
+    expect(fakeDb.studentProfile.update.mock.calls[0][0].data).toMatchObject({ intendedMajor: null, eighthMath: null, eighthMathGradeEnc: null, languageStudied: null, languageLevel: null });
+  });
+  it("gives an 8th grader's new grade an expiry, and keeps one that is set", async () => {
+    state.user = as("INCOMING");
+    const closes = new Date(Date.now() + 30 * 86_400_000);
+    fakeDb.timelineEvent.findMany.mockResolvedValue([{ closesAt: closes }]);
+    await actions.saveAnswers({ prefs: {}, interests: [], about: { englishGrade: "A" } });
+    expect(fakeDb.studentProfile.update.mock.calls[0][0].data.snapshotExpiresAt).toEqual(closes);
+    fakeDb.studentProfile.findUnique.mockResolvedValue({ id: "prof", planPrefs: null, snapshotExpiresAt: new Date() });
+    await actions.saveAnswers({ prefs: {}, interests: [], about: { englishGrade: "A" } });
+    await actions.saveAnswers({ prefs: {}, interests: [], about: {} });
+    for (const c of fakeDb.studentProfile.update.mock.calls.slice(1)) expect(c[0].data).not.toHaveProperty("snapshotExpiresAt");
+  });
+  it("rejects a made-up grade, class or language, and a major that is too long", async () => {
+    for (const about of [{ englishGrade: "Z" }, { eighthMath: "CALCULUS" }, { languageStudied: "latin" }, { intendedMajor: "x".repeat(121) }]) {
+      expect((await actions.saveAnswers({ prefs: {}, interests: [], about })).ok).toBe(false);
+    }
+    expect(fakeDb.studentProfile.update).not.toHaveBeenCalled();
   });
   it("rejects anything that is not a list of slugs", async () => {
     expect((await actions.saveAnswers({ prefs: {}, interests: "coding-cs" })).ok).toBe(false);

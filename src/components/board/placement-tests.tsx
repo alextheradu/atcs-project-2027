@@ -8,8 +8,8 @@ const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "nu
 
 /**
  * For incoming 9th graders: which subjects use a placement test, what else the school looks at, and the test
- * dates staff have posted. The words come from the Program of Studies, except that English and history have a
- * test at all, which the owner confirmed. Nothing here is a placement.
+ * dates staff have posted. The words come from the Program of Studies, except that English, history and world language
+ * have a test at all, which the owner confirmed. Nothing here is a placement.
  */
 export async function PlacementTests({ userId }: { userId: string }) {
   const [profile, dates] = await Promise.all([
@@ -83,9 +83,11 @@ export async function PlacementTests({ userId }: { userId: string }) {
           <p className="mt-3 text-[13px] text-muted">Both math tests are listed because we do not know your 8th grade math class yet. Open a math class on your board to add it.</p>
         ) : null}
       </Section>
-      <Section split title="No test" description="Placed by recommendation or self-nomination.">
-        {rows(others)}
-      </Section>
+      {others.length > 0 && (
+        <Section split title="No test" description="Placed by the department, with no test in the Program of Studies.">
+          {rows(others)}
+        </Section>
+      )}
     </div>
   );
 }

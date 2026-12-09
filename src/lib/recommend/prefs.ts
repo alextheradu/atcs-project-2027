@@ -34,6 +34,33 @@ export const planPrefsSchema = z.object({
 });
 export type PlanPrefs = z.infer<typeof planPrefsSchema>;
 
+/** A student may list a failed or Pass class from before high school, the same as `savePriorMath` allows. */
+const letter = z.enum(["A_PLUS", "A", "A_MINUS", "B_PLUS", "B", "B_MINUS", "C_PLUS", "C", "C_MINUS", "D_PLUS", "D", "F", "PASS"]);
+/** An empty choice ("Not sure yet") stores no grade. */
+const optGrade = z.union([letter, z.literal(""), z.null()]).optional().transform((v) => (v ? v : null));
+export const STUDIED_LANGUAGES = ["chinese", "french", "italian", "spanish"] as const;
+
+/**
+ * The answers from onboarding, so they can be changed later from the Board: what the student wants to study,
+ * their 8th grade math, the grades they reported and the language they started. Sent whole: a field left out is cleared.
+ */
+export const aboutSchema = z.object({
+  intendedMajor: z.string().trim().max(120).default(""),
+  eighthMath: z.union([z.enum(["ALGEBRA_I", "PRE_ALGEBRA", "GEOMETRY", "UNSURE"]), z.literal(""), z.null()]).optional().transform((v) => (v ? v : null)),
+  eighthMathGrade: optGrade,
+  scienceGrade: optGrade,
+  englishGrade: optGrade,
+  historyGrade: optGrade,
+  languageStudied: z.enum([...STUDIED_LANGUAGES, "none"]).default("none"),
+  languageLevel: z.number().int().min(1).max(5).nullable().optional(),
+});
+export type About = z.infer<typeof aboutSchema>;
+/** What the form holds: every field a plain string or number, empty when nothing is chosen. */
+export interface AboutForm {
+  intendedMajor: string; eighthMath: string; eighthMathGrade: string; scienceGrade: string; englishGrade: string; historyGrade: string;
+  languageStudied: string; languageLevel: number;
+}
+
 export const DEFAULT_PREFS: PlanPrefs = { time: {}, push: {}, wanted: [] };
 
 export const parsePlanPrefs = (v: unknown): PlanPrefs => {

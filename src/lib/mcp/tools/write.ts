@@ -27,7 +27,7 @@ import { addEntries, addEntry, clonePlan, createPlan, deletePlan, moveEntry, rem
 import { LETTER_GRADES, addEntriesSchema, addEntrySchema, moveEntrySchema, planName, updateEntrySchema } from "@/lib/plans/schemas";
 import { savePriorMath } from "@/lib/profile/prior";
 import { saveAnswers, savePlanPrefs, saveWorkload, setWanted } from "@/lib/recommend/actions";
-import { planPrefsSchema, workloadSchema } from "@/lib/recommend/prefs";
+import { aboutSchema, planPrefsSchema, workloadSchema } from "@/lib/recommend/prefs";
 import { createEdge, deleteEdge, saveCourseRules, updateEdge } from "@/lib/rules/actions";
 import { bulkAddCourses, confirmImport } from "@/lib/transcript/actions";
 import { importSchema } from "@/lib/transcript/schemas";
@@ -75,7 +75,7 @@ const planReview: Tool[] = [
 
 const preferences: Tool[] = [
   write({ name: "save_plan_preferences", title: "Save suggestion preferences", description: "Save your free time per grade, how hard to push per subject, and the electives you want. These drive the class suggestions on the Board.", roles: STUDENTS, input: planPrefsSchema, run: (a) => savePlanPrefs(a) }),
-  write({ name: "save_board_answers", title: "Save interests and preferences together", description: "Save your interests (interest tag slugs from list_interests) and your suggestion preferences in one step.", roles: STUDENTS, input: z.object({ prefs: planPrefsSchema, interests: z.array(slug).max(40) }), run: (a) => saveAnswers(a) }),
+  write({ name: "save_board_answers", title: "Save interests and preferences together", description: "Save your interests (interest tag slugs from list_interests) and your suggestion preferences in one step. Add about to also change the answers from onboarding: intended major, 8th grade math, the grades you reported and the language you studied. about is saved whole, so a field left out is cleared.", roles: STUDENTS, input: z.object({ prefs: planPrefsSchema, interests: z.array(slug).max(40), about: aboutSchema.optional() }), run: (a) => saveAnswers(a) }),
   write({ name: "set_wanted_course", title: "Mark a class as wanted", description: "Add a class to, or remove it from, the list of electives you want to take.", roles: STUDENTS, input: z.object({ slug, wanted: z.boolean() }), run: (a) => setWanted(a) }),
   write({ name: "save_prior_math", title: "Save 8th grade math", description: "Record the math class you took in 8th grade and, if you want, the grade. Some math requirements depend on it.", roles: STUDENTS, input: z.object({ eighthMath, eighthMathGrade: z.enum(LETTER_GRADES).nullable().optional() }), run: (a) => savePriorMath(a) }),
 ];

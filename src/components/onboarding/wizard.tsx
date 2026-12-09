@@ -260,19 +260,19 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, initi
                 </label>
               )}
             </div>
-            {/* Math decides the path, so it is asked up front. The other grades only tune suggestions, so they are optional and folded. */}
-            <details className="group/more" open={!!(form.scienceGrade || form.englishGrade || form.historyGrade) || undefined}>
-              <summary className="cursor-pointer list-none text-[14px] font-medium text-accent-ink hover:underline [&::-webkit-details-marker]:hidden">
-                <span className="group-open/more:hidden">Add your other grades (optional)</span>
-                <span className="hidden group-open/more:inline">Your other grades (optional)</span>
-              </summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <GradeSelect label="Science grade" value={form.scienceGrade} onChange={(v) => set("scienceGrade", v)} />
+            {/* In the open, not folded: an A- or better here is what puts an Honors option next to the 9th grade draft. */}
+            <fieldset className="space-y-2">
+              <legend className="flex items-center gap-1.5 text-[14px] text-muted">
+                Your other grades this year (optional)
+                <Hint label="About your other grades">With an A- or better, your board also offers a higher level, like Honors, for that subject. It is an option to consider, and the school decides your real placement.</Hint>
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-3">
                 <GradeSelect label="English grade" value={form.englishGrade} onChange={(v) => set("englishGrade", v)} />
                 <GradeSelect label="History grade" value={form.historyGrade} onChange={(v) => set("historyGrade", v)} />
+                <GradeSelect label="Science grade" value={form.scienceGrade} onChange={(v) => set("scienceGrade", v)} />
               </div>
-            </details>
-            <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported.<Hint label="About this information">The grades you enter here are deleted at the end of your first appeal cycle. Your math class, language and interests stay until you change them or delete your account. See the privacy policy.</Hint></p>
+            </fieldset>
+            <p className="flex items-center gap-1.5 text-[13px] text-muted">Private, and labeled self-reported. You can change all of this later from your board.<Hint label="About this information">The grades you enter here are deleted at the end of your first appeal cycle. Your math class, language and interests stay until you change them or delete your account. See the privacy policy.</Hint></p>
             <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={honest} onChange={(e) => setHonest(e.target.checked)} /> I&apos;m answering honestly</label>
             <div className="flex gap-2">
               <Button disabled={pending} onClick={() => back(2)}>Back</Button>
@@ -284,7 +284,7 @@ export function Wizard({ startStep, reprompt = false, cohort: startCohort, initi
         {step === 4 && (
           <>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em]">Anything you want to study or work in?</h1>
-            <p className="text-[14px] text-muted">Optional. It helps with college requirement tips later.</p>
+            <p className="text-[14px] text-muted">Optional. It helps with college requirement tips later, and you can change it any time from your board.</p>
             <input className="input" aria-label="Intended major or career" maxLength={120} placeholder="For example: nursing, engineering, undecided" value={major} onChange={(e) => setMajor(e.target.value)} />
             <div className="flex gap-2">
               <Button disabled={pending} onClick={() => back(3)}>Back</Button>

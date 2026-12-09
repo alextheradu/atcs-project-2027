@@ -87,6 +87,8 @@ export interface Suggestion {
   weight: number;
   /** Why an elective is here. */
   source?: "wanted" | "spot" | "interest";
+  /** A higher level of a planned class: the id of the entry this would take the place of. Never marked. */
+  replaces?: string;
 }
 
 export interface SubjectPref { pref: Push; inferred: boolean; reason: string }
@@ -409,6 +411,38 @@ export function recommend(input: RecInput): Recommendation {
     }
   }
 
+  /**
+   * 9th grade already holds the usual start (the starter plan's pick, still only planned) and the grade the student
+   * reported opens a higher level: that level is offered as a swap. It is an option, so it is never marked.
+   */
+  function starterSwap(subject: Core) {
+    const kind = subject === "math" ? "MATH" : STARTER_KIND[subject];
+    const plan = kind && kind !== "WORLD_LANG" ? starter() : null;
+    if (!plan) return;
+    const has = (slug: string) => bySlug.get(slug)?.tags.some((t) => t.kind === kind) ?? false;
+    const base = plan.picks.find((p) => p.role === "required" && has(p.slug));
+    const entry = base && entries.find((e) => e.gradeLevel === 9 && e.status === "PLANNED" && e.slug === base.slug);
+    if (!entry) return;
+    for (const p of plan.stretch.filter((x) => has(x.slug))) {
+      const course = bySlug.get(p.slug);
+      if (!course || onBoard.has(course.slug) || suggested.has(course.slug)) continue;
+      const result = judge(course, 9, [...real, ...standIns].filter((t) => t.key !== entry.id));
+      if (result.status === "NOT_ELIGIBLE_LOCKED") continue;
+      suggested.add(course.slug);
+      suggestions.push({
+        grade: 9, row: ROW_OF_CORE[subject], kind: "up", courseId: course.id, slug: course.slug, name: course.name, credits: course.credits, marked: false,
+        status: result.status, label: STATUS_LABEL[result.status], reason: `A higher level than ${entry.name}, from the grade you reported`,
+        detail: [
+          `Swapping takes ${entry.name} off your board and puts this in its place.`,
+          result.status === "NOT_ELIGIBLE_APPEALABLE" ? `The rules say no for now, so this would need a placement review. ${result.summary}` : result.status === "ELIGIBLE_WITH_WARNING" ? result.summary : "",
+          result.notes.length > 0 ? `The school also decides: ${result.notes.join(" ")}` : "",
+          `${LEVEL_WORD[course.level] ?? course.level} level. A suggestion, not a placement.`,
+        ].filter(Boolean).join(" "),
+        weight: weightOf(workload, course), replaces: entry.id,
+      });
+    }
+  }
+
   const owned = coreSlugs();
   function electives(g: Grade, wanted: RecCourse[]) {
     const free = (c: RecCourse) => !onBoard.has(c.slug) && !suggested.has(c.slug) && c.gradesOffered.includes(g);
@@ -468,7 +502,10 @@ export function recommend(input: RecInput): Recommendation {
   const wantedLeft = prefs.wanted.map((s) => bySlug.get(s)).filter((c): c is RecCourse => !!c && !onBoard.has(c.slug));
   for (const g of GRADES) {
     if (g <= now) continue;
-    for (const subject of CORE) core(subject, g);
+    for (const subject of CORE) {
+      core(subject, g);
+      if (g === 9) starterSwap(subject);
+    }
     electives(g, wantedLeft);
   }
 

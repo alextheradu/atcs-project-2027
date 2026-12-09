@@ -114,7 +114,7 @@ test("a class page puts a class on the want list, and the board suggests a year 
   await want.click();
   await expect(page.getByRole("button", { name: "On my want list", exact: true })).toBeEnabled();
   await page.goto("/board");
-  await page.getByRole("complementary", { name: "Class suggestions" }).getByRole("button").click();
+  await page.getByRole("complementary", { name: "Class suggestions" }).getByRole("button", { name: /suggest/i }).click();
   const dialog = page.getByRole("dialog", { name: "Suggested classes" });
   await expect(dialog.getByRole("listitem").filter({ hasText: "Introduction to Computer Science and App Development" })).toContainText("You said you want this");
 });

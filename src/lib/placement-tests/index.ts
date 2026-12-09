@@ -65,13 +65,18 @@ const SCIENCE: PlacementInfo = {
   page: 39,
 };
 
+/*
+ * World language: the owner confirms there is a placement test here too (2026-12-09). The PDF only describes
+ * the recommendation to continue and the Honors self-nomination (p. 46), so the copy says a test exists and
+ * nothing about what is on it.
+ */
 const LANGUAGE: PlacementInfo = {
   key: "language",
   subject: "World language",
-  test: false,
-  title: "World language: no test",
-  what: "You can be recommended to continue the language you started in middle school. Honors is by a self-nomination process run with your middle school language teacher.",
-  looksAt: ["A recommendation to continue your language", "Your self-nomination for Honors"],
+  test: true,
+  title: "World language placement test",
+  what: "There is a placement test for continuing the language you started in middle school. The Program of Studies does not describe it, so ask your middle school language teacher what to expect. Honors is by a self-nomination process run with that teacher.",
+  looksAt: ["The placement test", "A recommendation to continue your language", "Your self-nomination for Honors"],
   classes: [],
   page: 46,
 };

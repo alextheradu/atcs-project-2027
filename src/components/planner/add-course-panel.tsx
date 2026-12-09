@@ -45,11 +45,13 @@ interface Props {
   onClearRequirement?: () => void;
   /** The board is saving a change. Add buttons wait until it is done. */
   busy?: boolean;
+  /** Set when the panel was opened to swap one class: picking a class takes its place, in the same year. */
+  replacing?: { name: string; onPick: (course: PanelCourse) => void } | null;
 }
 
 const LIMIT = 60;
 
-export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, inPlan, placements, prior, names, interests, notice, onAdd, requirement, subject, onClearRequirement, busy = false }: Props) {
+export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, inPlan, placements, prior, names, interests, notice, onAdd, requirement, subject, onClearRequirement, busy = false, replacing = null }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
@@ -115,6 +117,7 @@ export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, i
   );
 
   const add = (c: PanelCourse, credits?: TeacherAssistantCredits) => {
+    if (replacing) { replacing.onPick(c); return; }
     onAdd(c, grade, credits);
     setAdded((m) => new Map(m).set(c.id, { grade, credits: credits ?? c.credits }));
     setLastAdded({ id: c.id, name: c.name, grade });
@@ -131,18 +134,25 @@ export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, i
       ref={ref}
       onClose={handleClose}
       onClick={(e) => e.target === ref.current && handleClose()}
-      aria-label="Add a course"
+      aria-label={replacing ? `Swap ${replacing.name}` : "Add a course"}
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[460px] bg-fill p-0 text-fg backdrop:bg-black/60 md:rounded-l-[20px]"
     >
       <div className="flex h-full flex-col">
         <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
-          <div className="flex items-center gap-3">
-            <h2 className="text-[20px] font-bold tracking-[-0.02em]">Add a class to</h2>
-            <select className="input !h-9 !w-auto bg-fill-2" value={grade} onChange={(e) => onGradeChange(Number(e.target.value))} aria-label="Grade to add to">
-              {[9, 10, 11, 12].map((g) => <option key={g} value={g}>{g}th grade</option>)}
-            </select>
-          </div>
-          <Button size="sm" variant="ghost" onClick={handleClose}>Done</Button>
+          {replacing ? (
+            <div className="min-w-0">
+              <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em]">Swap {replacing.name}</h2>
+              <p className="mt-0.5 text-[14px] text-muted">Pick the class to take its place in {grade}th grade.</p>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <h2 className="text-[20px] font-bold tracking-[-0.02em]">Add a class to</h2>
+              <select className="input !h-9 !w-auto bg-fill-2" value={grade} onChange={(e) => onGradeChange(Number(e.target.value))} aria-label="Grade to add to">
+                {[9, 10, 11, 12].map((g) => <option key={g} value={g}>{g}th grade</option>)}
+              </select>
+            </div>
+          )}
+          <Button size="sm" variant="ghost" onClick={handleClose}>{replacing ? "Cancel" : "Done"}</Button>
         </header>
 
         <div className="space-y-2.5 px-5 pb-4 pt-2">
@@ -258,7 +268,7 @@ export function AddCoursePanel({ open, grade, onGradeChange, onClose, courses, i
                       {addedTo ? (
                         <Button size="sm" variant="ghost" disabled aria-label={`Added to ${addedTo.grade}th grade`}>Added</Button>
                       ) : (
-                        <Button size="sm" disabled={busy} onClick={() => add(c)}>Add</Button>
+                        <Button size="sm" disabled={busy} onClick={() => add(c)} aria-label={replacing ? `Swap for ${c.name}` : undefined}>{replacing ? "Swap" : "Add"}</Button>
                       )}
                     </>
                   )}

@@ -152,6 +152,28 @@ describe("9th grade with no history", () => {
     expect(brief(r, "language", 9)).toEqual(["*stay:spanish-ii"]);
     expect(brief(r, "english", 10)[0]).toBe("*stay:english-ii");
   });
+  it("offers the higher option as a swap when the usual start is already planned", () => {
+    const planned = took("english-i", 9, null, "PLANNED");
+    const r = recommend(input({ currentGrade: null, entries: [planned, took("world-history", 9, null, "PLANNED")], starter: { interests: [], englishGrade: "A", historyGrade: "B" } }));
+    expect(at(r, "english", 9)).toMatchObject([{ slug: "honors-english-i", kind: "up", marked: false, replaces: planned.id }]);
+    // History was a B, so nothing is offered there, and a swap is never part of "Fill this year".
+    expect(at(r, "social", 9)).toEqual([]);
+    expect(picksFor(r, 9).some((s) => s.replaces)).toBe(false);
+  });
+  it("offers a math swap after 8th grade Algebra I with a strong grade", () => {
+    const planned = took("geometry", 9, null, "PLANNED");
+    const starter = { interests: [], eighthMath: "ALGEBRA_I" as const, mathGrade: "A" as const };
+    const r = recommend(input({ currentGrade: null, entries: [planned], prior: { eighthMath: "ALGEBRA_I", eighthMathGrade: "A" }, starter }));
+    expect(at(r, "math", 9).filter((s) => s.replaces)).toMatchObject([{ slug: "geometry-enhanced", replaces: planned.id }]);
+  });
+  it("offers no swap without a strong grade, for a class already started, or once 9th grade is not ahead", () => {
+    const starter = { interests: [], englishGrade: "A" as const };
+    const swaps = (over: Partial<RecInput>) => recommend(input({ currentGrade: null, starter, ...over })).suggestions.filter((s) => s.replaces);
+    expect(swaps({ entries: [took("english-i", 9, null, "PLANNED")], starter: { interests: [] } })).toEqual([]);
+    expect(swaps({ entries: [took("english-i", 9, null, "IN_PROGRESS")] })).toEqual([]);
+    expect(swaps({ entries: [took("english-i", 9, null, "PLANNED")], currentGrade: 9 })).toEqual([]);
+    expect(swaps({ entries: [took("english-i", 9, null, "PLANNED"), took("honors-english-i", 9, null, "PLANNED")] })).toEqual([]);
+  });
 });
 
 describe("level preference from past choices", () => {

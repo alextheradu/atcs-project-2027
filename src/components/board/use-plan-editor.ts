@@ -153,6 +153,24 @@ export function usePlanEditor({ plan, entries: serverEntries, courses, rules, se
       const selection = { courseId: course.id, gradeLevel: grade, credits };
       run({ kind: "add", ...selection }, () => setEntries((es) => [...es, temp]), () => addEntry({ planId: plan.id, ...selection }));
     },
+    /**
+     * One planned class for another in the same year. The new class is added first, so a failure half way
+     * leaves both on the board and never neither.
+     */
+    swap: (id: string, course: PanelCourse) => {
+      const old = entries.find((e) => e.id === id);
+      if (!editable || !old || inPlan.has(course.id)) return;
+      setError(null);
+      setEntries((es) => es.map((e) => (e.id === id ? tempEntry(course, old.gradeLevel) : e)));
+      startTransition(async () => {
+        try {
+          const added = await addEntry({ planId: plan.id, courseId: course.id, gradeLevel: old.gradeLevel });
+          if (!added.ok) { setError(added.error); setEntries(serverEntries); return; }
+          const removed = await removeEntry(id);
+          if (!removed.ok) setError(`${course.name} was added, but ${old.name} could not be removed. ${removed.error}`);
+        } catch { setError(SAVE_INTERRUPTED); setEntries(serverEntries); }
+      });
+    },
     /** "Fill this year": several classes at once, all or nothing. Nothing typed is at stake, so no pending draft is kept. */
     addMany: (list: PanelCourse[], grade: number) => {
       const fresh = list.filter((c) => !inPlan.has(c.id));

@@ -144,6 +144,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             interests: mine, eighthMath: profile.eighthMath, mathGrade: grades.eighthMathGrade, scienceGrade: grades.scienceGrade, englishGrade: grades.englishGrade,
             historyGrade: grades.historyGrade, language: studied && profile.languageLevel ? { name: studied, level: profile.languageLevel } : null,
           } : null,
+          about: {
+            intendedMajor: profile?.intendedMajor ?? "", eighthMath: profile?.eighthMath ?? "", eighthMathGrade: grades.eighthMathGrade ?? "", scienceGrade: grades.scienceGrade ?? "",
+            englishGrade: grades.englishGrade ?? "", historyGrade: grades.historyGrade ?? "", languageStudied: studied ?? "none", languageLevel: profile?.languageLevel ?? 1,
+          },
+          incoming: user.role === "INCOMING",
           workload,
           canSave: !!profile,
         }}

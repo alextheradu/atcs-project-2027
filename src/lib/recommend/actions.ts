@@ -7,7 +7,9 @@ import { requireRole } from "@/lib/auth";
 import { STUDENT_WORKSPACE_ROLES } from "@/lib/auth/student-access";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { MAX_WANTED, WORKLOAD_KEY, parsePlanPrefs, parseWorkload, planPrefsSchema, workloadSchema } from "./prefs";
+import { openVault } from "@/lib/grade-vault";
+import { snapshotExpiry } from "@/lib/onboarding/placement";
+import { MAX_WANTED, WORKLOAD_KEY, aboutSchema, parsePlanPrefs, parseWorkload, planPrefsSchema, workloadSchema, type About } from "./prefs";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -15,7 +17,7 @@ const NO_PROFILE = "Finish setting up your account first.";
 const slug = z.string().regex(/^[a-z0-9-]{1,120}$/);
 
 /** The caller's own profile id, or null. Ownership is the query: nobody can name another student's profile. */
-const ownProfile = (userId: string) => db.studentProfile.findUnique({ where: { userId }, select: { id: true, planPrefs: true } });
+const ownProfile = (userId: string) => db.studentProfile.findUnique({ where: { userId }, select: { id: true, planPrefs: true, snapshotExpiresAt: true } });
 
 /** Wanted electives that are real, plannable classes. Anything else is dropped quietly. */
 async function knownSlugs(slugs: string[]): Promise<string[]> {
@@ -39,12 +41,37 @@ export async function savePlanPrefs(input: unknown): Promise<ActionResult> {
 }
 
 /**
- * The questions on the Board, saved together: interests plus the preferences above. One write, so a student
- * never ends up with half of their answers. Only interest tags that exist are kept.
+ * The onboarding answers as profile columns. Grades are sealed with the student's own key. An 8th grader's
+ * grades are a snapshot that expires, so a grade typed after the first snapshot was cleared gets an expiry of its own.
+ */
+async function aboutData(user: { id: string; role: string }, about: About, snapshotExpiresAt: Date | null | undefined) {
+  const vault = await openVault(user.id, { create: true });
+  const anyGrade = !!(about.eighthMathGrade || about.scienceGrade || about.englishGrade || about.historyGrade);
+  let expiry: { snapshotExpiresAt: Date } | undefined;
+  if (user.role === "INCOMING" && anyGrade && !snapshotExpiresAt) {
+    const windows = await db.timelineEvent.findMany({ where: { kind: "APPEAL_WINDOW", audience: { in: ["ALL", "INCOMING"] } }, select: { closesAt: true } });
+    expiry = { snapshotExpiresAt: snapshotExpiry(windows) };
+  }
+  return {
+    intendedMajor: about.intendedMajor || null,
+    eighthMath: about.eighthMath,
+    eighthMathGradeEnc: vault.seal("StudentProfile.eighthMathGrade", about.eighthMathGrade),
+    scienceGradeEnc: vault.seal("StudentProfile.scienceGrade", about.scienceGrade),
+    englishGradeEnc: vault.seal("StudentProfile.englishGrade", about.englishGrade),
+    historyGradeEnc: vault.seal("StudentProfile.historyGrade", about.historyGrade),
+    ...(about.languageStudied === "none" ? { languageStudied: null, languageLevel: null } : { languageStudied: about.languageStudied, languageLevel: about.languageLevel ?? 1 }),
+    ...expiry,
+  };
+}
+
+/**
+ * The questions on the Board, saved together: interests plus the preferences above, and with `about` the
+ * answers from onboarding too. One write, so a student never ends up with half of their answers. Only
+ * interest tags that exist are kept.
  */
 export async function saveAnswers(input: unknown): Promise<ActionResult> {
   const user = await requireRole(...STUDENT_WORKSPACE_ROLES);
-  const p = z.object({ prefs: planPrefsSchema, interests: z.array(slug).max(40) }).safeParse(input);
+  const p = z.object({ prefs: planPrefsSchema, interests: z.array(slug).max(40), about: aboutSchema.optional() }).safeParse(input);
   if (!p.success) return fail("Those answers could not be saved. Check them and try again.");
   const profile = await ownProfile(user.id);
   if (!profile) return fail(NO_PROFILE);
@@ -54,7 +81,10 @@ export async function saveAnswers(input: unknown): Promise<ActionResult> {
   ]);
   await db.studentProfile.update({
     where: { userId: user.id },
-    data: { planPrefs: { ...p.data.prefs, wanted } as unknown as Prisma.InputJsonValue, interests: { set: tags.map((t) => ({ id: t.id })) } },
+    data: {
+      planPrefs: { ...p.data.prefs, wanted } as unknown as Prisma.InputJsonValue, interests: { set: tags.map((t) => ({ id: t.id })) },
+      ...(p.data.about ? await aboutData(user, p.data.about, profile.snapshotExpiresAt) : {}),
+    },
   });
   revalidatePath("/board");
   return { ok: true };

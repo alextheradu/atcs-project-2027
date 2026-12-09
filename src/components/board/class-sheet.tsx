@@ -50,6 +50,10 @@ interface Props {
   /** Whether letter grades on finished classes are currently revealed on the Board. */
   showGrades?: boolean;
   onShowGrades?: () => void;
+  /** Opens the class list to put another class in this one's place. Left out when the class cannot be swapped. */
+  onSwap?: () => void;
+  /** Higher levels of this class that the student's reported grades open, each one tap away. */
+  higher?: { slug: string; name: string; reason: string; onSwap: () => void }[];
 }
 
 /** Credits are typed, so they keep a draft until the server has the same number. */
@@ -120,7 +124,7 @@ function FullRule({ tree }: { tree: NonNullable<EvalResult["tree"]> }) {
 }
 
 /** Everything you can do with one class on the Board. Moving by grade buttons is the keyboard way to drag. */
-export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canAppeal, notice, onClose, onMove, onUpdate, onRemove, names = {}, boardSlugs, onAddCourse, prior, firstOpenGrade, showGrades = false, onShowGrades }: Props) {
+export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canAppeal, notice, onClose, onMove, onUpdate, onRemove, names = {}, boardSlugs, onAddCourse, prior, firstOpenGrade, showGrades = false, onShowGrades, onSwap, higher = [] }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [shown, setShown] = useState<EntryView | null>(entry);
   if (entry && entry !== shown) setShown(entry);
@@ -217,6 +221,23 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
               </div>
             )}
 
+            {canEdit && higher.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm text-muted">A higher level you could take</h3>
+                <ul className="soft bg-fill-2 px-4 py-1">
+                  {higher.map((h) => (
+                    <li key={h.slug} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0">
+                        <Link href={`/courses/${h.slug}`} className="text-[15px] font-medium hover:underline">{h.name}</Link>
+                        <span className="block text-[13px] text-muted">{h.reason}. The school decides.</span>
+                      </span>
+                      <Button size="sm" aria-disabled={busy || undefined} aria-label={`Swap ${e.name} for ${h.name}`} onClick={() => !busy && h.onSwap()}>Swap</Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {canEdit && (
               <section className="space-y-2">
                 <h3 className="text-sm text-muted">Move to</h3>
@@ -304,9 +325,12 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
                 About this class
               </Link>
               {canEdit && !confirmRemove && (
-                <Button variant="danger" size="sm" aria-disabled={busy || undefined} onClick={() => !busy && setConfirmRemove(true)}>
-                  Remove from board
-                </Button>
+                <span className="flex flex-wrap items-center gap-2">
+                  {onSwap && <Button size="sm" aria-disabled={busy || undefined} onClick={() => !busy && onSwap()}>Swap for another class</Button>}
+                  <Button variant="danger" size="sm" aria-disabled={busy || undefined} onClick={() => !busy && setConfirmRemove(true)}>
+                    Remove from board
+                  </Button>
+                </span>
               )}
               {canEdit && confirmRemove && (
                 <span className="flex items-center gap-2">
