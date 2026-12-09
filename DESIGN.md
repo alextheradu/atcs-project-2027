@@ -106,7 +106,7 @@ components:
 
 **North star: "The Board."** A student's whole high school plan fits on one screen: a row for each subject, a column for each grade, a colored tile for each class, and an outlined empty spot for each thing still needed to graduate. Everything else in the app is either a way to fill the Board (Classes) or a staff view of many Boards (Students).
 
-The look is neutral charcoal, close to BetterCanvas dark mode, with the clarity of Vercel and Supabase. It is for the whole district, so it borrows one blue from the schools and nothing else: no logo, mascot or school-specific color.
+The default look is neutral charcoal, close to BetterCanvas dark mode, with the clarity of Vercel and Supabase. Students can switch to other color themes in Settings (light, AMOLED, Catppuccin and more): those change the color tokens only, see `docs/spec/12-design-system.md`. It is for the whole district, so it borrows one blue from the schools and nothing else: no logo, mascot or school-specific color.
 
 The one expressive element is the primary button from `hackclub/contd`: a solid blue pill with a hard lip that lifts and tilts slightly on hover and squishes on press.
 

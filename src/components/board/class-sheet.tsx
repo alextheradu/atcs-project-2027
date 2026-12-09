@@ -251,7 +251,7 @@ export function ClassSheet({ entry, result, warnings = [], canEdit, busy, canApp
                       onClick={() => !busy && g !== e.gradeLevel && onMove(e.id, g)}
                       className={cn(
                         "h-11 rounded-[12px] text-[15px] font-semibold transition-colors",
-                        g === e.gradeLevel ? "bg-accent text-white" : "bg-fill-2 text-fg hover:bg-fill-3",
+                        g === e.gradeLevel ? "bg-accent text-accent-fg" : "bg-fill-2 text-fg hover:bg-fill-3",
                       )}
                     >
                       {g}th

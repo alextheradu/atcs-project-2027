@@ -4,7 +4,9 @@ Tokens and shared classes live in `src/app/globals.css`, components in `src/comp
 
 ## Rules
 
-Dark only. Neutral charcoal like BetterCanvas dark mode, with the clean layout of Vercel and Supabase. Built around one Board.
+Dark by default. Neutral charcoal like BetterCanvas dark mode, with the clean layout of Vercel and Supabase. Built around one Board.
+
+**Themes (2026-12-09).** The rules below describe the default theme, Dark. A student can pick another in Settings, under Appearance: Match device, AMOLED, Light, Catppuccin (Mocha, Macchiato, Frappe, Latte), Tokyo Night, Nord, Dracula, Gruvbox, Rose Pine, Solarized Light. A theme only swaps the color tokens: layout, type, spacing and the no-lines rule stay the same. In another theme the surfaces may be tinted and the accent may not be blue, but the accent is still only for things you can click and subject colors are still only for classes. Each theme is a `[data-theme="id"]` block in `globals.css` and a line in `THEMES` (`src/lib/theme`). Subject tile fills outside Dark are the page color tinted with the subject ink. `theme.test.ts` checks every theme for the full token set and for contrast (text 7:1, secondary text, links, status and subject inks 4.5:1). The choice lives in the browser (localStorage `pcp:theme`), not on the account, and a script at the top of the body applies it before the first paint.
 
 **Surfaces are neutral.** `--bg #161616`, `--fill #202020`, `--fill-2 #2a2a2a`, `--fill-3 #333333`. No warm lean, no navy or blue tint, no gradients, glows, blur or glass.
 

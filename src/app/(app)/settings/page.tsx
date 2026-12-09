@@ -9,6 +9,7 @@ import { getUserSecurityPrefs } from "@/lib/auth";
 import { requirePageUser } from "@/lib/auth/page";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { SecuritySettings } from "@/components/settings/security-settings";
+import { ThemePicker } from "@/components/settings/theme-picker";
 import { AgentTokens } from "@/components/settings/agent-tokens";
 import { getAgentAccess } from "@/lib/auth/agent";
 import { agentAccessAllows, isExpired } from "@/lib/auth/agent-token";
@@ -99,6 +100,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Section split title="Account">
             <Dl items={[{ label: "Email", value: <span className="num">{user.email}</span> }, { label: "Role", value: <span className="num">{user.role.toLowerCase()}</span> }]} />
           </Section>
+
+          <ThemePicker />
 
           <NotificationSettings kinds={kindsFor(user.role)} initial={prefs} devices={devices} />
 

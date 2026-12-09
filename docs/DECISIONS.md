@@ -2,6 +2,14 @@
 
 Settled choices and deviations from the original spec. Add a dated entry when you make a new one. Do not re-litigate without the owner.
 
+## 2026-12-09 (themes)
+
+- **The app is no longer dark only.** The owner asked for themes. Dark stays the default and is unchanged. Settings, General, Appearance offers 13 themes plus "Match device" (which follows the device between Light and Dark). This replaces "Dark theme only" in AGENTS.md and spec 12.
+- **The choice is kept in the browser, not on the account.** localStorage key `pcp:theme`. No schema change, no server action, nothing new in the export or the privacy policy's stored data. Each device has its own theme. A script at the top of the body sets `data-theme` on `<html>` before the first paint, so there is no flash. The CSP already allows inline scripts.
+- **A theme swaps color tokens only.** Subject fills outside Dark are derived (`color-mix` of the page color and the subject ink), so a theme chooses 29 colors, not 39. Catppuccin, Nord, Gruvbox, Tokyo Night, Rose Pine, Dracula and Solarized use their published palettes, with a few colors darkened or lightened where the published one failed 4.5:1 on the page (for example Latte peach, Nord red). The contrast test in `src/lib/theme/theme.test.ts` is the gate for any new theme.
+- **Other themes use their own accent**, so "blue only on clickable things" reads as "the accent only on clickable things" there.
+- **Printing is still black on white** in every theme.
+
 ## 2026-12-09 (answers after onboarding, swapping classes, world language test)
 
 - **Onboarding answers are changed from the Board, in the questions sheet.** No new page and no nav item. "My answers" sits beside "See suggestions" and opens the same sheet, which now also holds the intended major, 8th grade math and its grade, the English, history and science grades, and the language studied. One action saves it all: `saveAnswers` takes an optional `about` (`aboutSchema` in `src/lib/recommend/prefs.ts`). `about` is saved whole, so a field left out is cleared. Grades are sealed with the student's vault. An 8th grader's new grade gets a snapshot expiry when none is set, the same as `savePriorMath`.

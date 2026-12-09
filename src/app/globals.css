@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
-:root {
+/*
+ * The default theme, Dark. AMOLED shares its inks and status colors, so it is listed here and only
+ * replaces the surfaces further down.
+ */
+:root, [data-theme="dark"], [data-theme="amoled"] {
   color-scheme: dark;
   /* Neutral charcoal. No warm lean, no blue tint. Blue is only for things you can click. */
   --bg: #161616;
@@ -55,6 +59,416 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* ---------- Themes. The student picks one in Settings and it is kept on the device (src/lib/theme). ---------- */
+/* AMOLED: the default dark on true black, for OLED screens. Inks and status colors are the default ones. */
+[data-theme="amoled"] {
+  --bg: #000000;
+  --fill: #0f0f0f;
+  --fill-2: #1a1a1a;
+  --fill-3: #252525;
+  --fg: #f2f2f2;
+  --muted: #a3a3a3;
+  --dim: #707070;
+  --line: #1a1a1a;
+  --line-strong: #2c2c2c;
+  --line-hover: #3d3d3d;
+}
+
+/* Light: white page, the same school blue, darker inks so text stays readable. */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fill: #f4f4f5;
+  --fill-2: #e9e9eb;
+  --fill-3: #dddde0;
+  --fg: #18181b;
+  --muted: #56565e;
+  --dim: #8e8e96;
+  --line: #e9e9eb;
+  --line-strong: #d0d0d5;
+  --line-hover: #b4b4bb;
+  --accent: #2563d9;
+  --accent-hover: #1f56c0;
+  --accent-lip: #163f8f;
+  --accent-fg: #ffffff;
+  --accent-ink: #1d55c4;
+  --green: #0b7a59;
+  --yellow: #8a6300;
+  --orange: #b84f08;
+  --red: #cc2540;
+  --subject-english-ink: #6b46c1;
+  --subject-math-ink: #0f766e;
+  --subject-science-ink: #3f7d1f;
+  --subject-social-ink: #8a5a00;
+  --subject-language-ink: #b8336a;
+  --subject-pe-ink: #b84a17;
+  --subject-arts-ink: #9333a8;
+  --subject-life-ink: #66652b;
+  --subject-finlit-ink: #0b6f91;
+  --subject-elective-ink: #52525b;
+}
+
+/* Catppuccin Latte */
+[data-theme="latte"] {
+  color-scheme: light;
+  --bg: #eff1f5;
+  --fill: #e6e9ef;
+  --fill-2: #dce0e8;
+  --fill-3: #ccd0da;
+  --fg: #4c4f69;
+  --muted: #5c5f77;
+  --dim: #8c8fa1;
+  --line: #dce0e8;
+  --line-strong: #bcc0cc;
+  --line-hover: #acb0be;
+  --accent: #1e66f5;
+  --accent-hover: #1a5ce0;
+  --accent-lip: #1447b3;
+  --accent-fg: #ffffff;
+  --accent-ink: #1a5ce0;
+  --green: #2f7d20;
+  --yellow: #9a5f00;
+  --orange: #b04200;
+  --red: #d20f39;
+  --subject-english-ink: #8839ef;
+  --subject-math-ink: #12757b;
+  --subject-science-ink: #2f7d20;
+  --subject-social-ink: #9a5f00;
+  --subject-language-ink: #ad2f8b;
+  --subject-pe-ink: #b04200;
+  --subject-arts-ink: #4a5fd9;
+  --subject-life-ink: #a24a4a;
+  --subject-finlit-ink: #14707f;
+  --subject-elective-ink: #5c5f77;
+}
+
+/* Catppuccin Frappe */
+[data-theme="frappe"] {
+  color-scheme: dark;
+  --bg: #303446;
+  --fill: #383c50;
+  --fill-2: #414559;
+  --fill-3: #51576d;
+  --fg: #c6d0f5;
+  --muted: #a5adce;
+  --dim: #838ba7;
+  --line: #414559;
+  --line-strong: #51576d;
+  --line-hover: #626880;
+  --accent: #8caaee;
+  --accent-hover: #a0baf2;
+  --accent-lip: #5f7cc0;
+  --accent-fg: #232634;
+  --accent-ink: #8caaee;
+  --green: #a6d189;
+  --yellow: #e5c890;
+  --orange: #ef9f76;
+  --red: #e78284;
+  --subject-english-ink: #ca9ee6;
+  --subject-math-ink: #81c8be;
+  --subject-science-ink: #a6d189;
+  --subject-social-ink: #e5c890;
+  --subject-language-ink: #f4b8e4;
+  --subject-pe-ink: #ef9f76;
+  --subject-arts-ink: #babbf1;
+  --subject-life-ink: #eebebe;
+  --subject-finlit-ink: #85c1dc;
+  --subject-elective-ink: #b5bfe2;
+}
+
+/* Catppuccin Macchiato */
+[data-theme="macchiato"] {
+  color-scheme: dark;
+  --bg: #24273a;
+  --fill: #2d3044;
+  --fill-2: #363a4f;
+  --fill-3: #494d64;
+  --fg: #cad3f5;
+  --muted: #a5adcb;
+  --dim: #8087a2;
+  --line: #363a4f;
+  --line-strong: #494d64;
+  --line-hover: #5b6078;
+  --accent: #8aadf4;
+  --accent-hover: #9fbcf7;
+  --accent-lip: #5a7bc4;
+  --accent-fg: #181926;
+  --accent-ink: #8aadf4;
+  --green: #a6da95;
+  --yellow: #eed49f;
+  --orange: #f5a97f;
+  --red: #ed8796;
+  --subject-english-ink: #c6a0f6;
+  --subject-math-ink: #8bd5ca;
+  --subject-science-ink: #a6da95;
+  --subject-social-ink: #eed49f;
+  --subject-language-ink: #f5bde6;
+  --subject-pe-ink: #f5a97f;
+  --subject-arts-ink: #b7bdf8;
+  --subject-life-ink: #f0c6c6;
+  --subject-finlit-ink: #7dc4e4;
+  --subject-elective-ink: #b8c0e0;
+}
+
+/* Catppuccin Mocha */
+[data-theme="mocha"] {
+  color-scheme: dark;
+  --bg: #1e1e2e;
+  --fill: #272839;
+  --fill-2: #313244;
+  --fill-3: #45475a;
+  --fg: #cdd6f4;
+  --muted: #a6adc8;
+  --dim: #7f849c;
+  --line: #313244;
+  --line-strong: #45475a;
+  --line-hover: #585b70;
+  --accent: #89b4fa;
+  --accent-hover: #9fc2fb;
+  --accent-lip: #5880c8;
+  --accent-fg: #11111b;
+  --accent-ink: #89b4fa;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
+  --orange: #fab387;
+  --red: #f38ba8;
+  --subject-english-ink: #cba6f7;
+  --subject-math-ink: #94e2d5;
+  --subject-science-ink: #a6e3a1;
+  --subject-social-ink: #f9e2af;
+  --subject-language-ink: #f5c2e7;
+  --subject-pe-ink: #fab387;
+  --subject-arts-ink: #b4befe;
+  --subject-life-ink: #f2cdcd;
+  --subject-finlit-ink: #74c7ec;
+  --subject-elective-ink: #bac2de;
+}
+
+/* Nord */
+[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --fill: #353c4a;
+  --fill-2: #3b4252;
+  --fill-3: #434c5e;
+  --fg: #eceff4;
+  --muted: #b8c2d3;
+  --dim: #7b88a1;
+  --line: #3b4252;
+  --line-strong: #4c566a;
+  --line-hover: #5e6a82;
+  --accent: #88c0d0;
+  --accent-hover: #9bcbd9;
+  --accent-lip: #5a8f9f;
+  --accent-fg: #2e3440;
+  --accent-ink: #88c0d0;
+  --green: #a3be8c;
+  --yellow: #ebcb8b;
+  --orange: #dc9a86;
+  --red: #e58a93;
+  --subject-english-ink: #c9a4c4;
+  --subject-math-ink: #8fbcbb;
+  --subject-science-ink: #a3be8c;
+  --subject-social-ink: #ebcb8b;
+  --subject-language-ink: #e0a3b8;
+  --subject-pe-ink: #dc9a86;
+  --subject-arts-ink: #b9a3e0;
+  --subject-life-ink: #c9c79b;
+  --subject-finlit-ink: #81a1c1;
+  --subject-elective-ink: #d8dee9;
+}
+
+/* Gruvbox */
+[data-theme="gruvbox"] {
+  color-scheme: dark;
+  --bg: #282828;
+  --fill: #32302f;
+  --fill-2: #3c3836;
+  --fill-3: #504945;
+  --fg: #ebdbb2;
+  --muted: #bdae93;
+  --dim: #928374;
+  --line: #3c3836;
+  --line-strong: #504945;
+  --line-hover: #665c54;
+  --accent: #83a598;
+  --accent-hover: #96b5a9;
+  --accent-lip: #55756a;
+  --accent-fg: #1d2021;
+  --accent-ink: #83a598;
+  --green: #b8bb26;
+  --yellow: #fabd2f;
+  --orange: #fe8019;
+  --red: #fc6552;
+  --subject-english-ink: #d3869b;
+  --subject-math-ink: #8ec07c;
+  --subject-science-ink: #b8bb26;
+  --subject-social-ink: #fabd2f;
+  --subject-language-ink: #e78a9e;
+  --subject-pe-ink: #fe8019;
+  --subject-arts-ink: #c595c9;
+  --subject-life-ink: #d5c4a1;
+  --subject-finlit-ink: #83a598;
+  --subject-elective-ink: #bdae93;
+}
+
+/* Tokyo Night */
+[data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --bg: #1a1b26;
+  --fill: #1f2335;
+  --fill-2: #292e42;
+  --fill-3: #343a55;
+  --fg: #c0caf5;
+  --muted: #9aa5ce;
+  --dim: #6b739c;
+  --line: #292e42;
+  --line-strong: #3b4261;
+  --line-hover: #545c7e;
+  --accent: #7aa2f7;
+  --accent-hover: #91b2f9;
+  --accent-lip: #4c6fc0;
+  --accent-fg: #15161e;
+  --accent-ink: #7aa2f7;
+  --green: #9ece6a;
+  --yellow: #e0af68;
+  --orange: #ff9e64;
+  --red: #f7768e;
+  --subject-english-ink: #bb9af7;
+  --subject-math-ink: #73daca;
+  --subject-science-ink: #9ece6a;
+  --subject-social-ink: #e0af68;
+  --subject-language-ink: #f29ac0;
+  --subject-pe-ink: #ff9e64;
+  --subject-arts-ink: #d0a0f5;
+  --subject-life-ink: #cfc9a0;
+  --subject-finlit-ink: #7dcfff;
+  --subject-elective-ink: #a9b1d6;
+}
+
+/* Rose Pine */
+[data-theme="rose-pine"] {
+  color-scheme: dark;
+  --bg: #191724;
+  --fill: #1f1d2e;
+  --fill-2: #26233a;
+  --fill-3: #34304b;
+  --fg: #e0def4;
+  --muted: #a8a4c2;
+  --dim: #7a7694;
+  --line: #26233a;
+  --line-strong: #403d52;
+  --line-hover: #524f67;
+  --accent: #c4a7e7;
+  --accent-hover: #d0b8ec;
+  --accent-lip: #8d72b3;
+  --accent-fg: #191724;
+  --accent-ink: #c4a7e7;
+  --green: #9ccfd8;
+  --yellow: #f6c177;
+  --orange: #ea9d34;
+  --red: #eb6f92;
+  --subject-english-ink: #c4a7e7;
+  --subject-math-ink: #9ccfd8;
+  --subject-science-ink: #95c9a8;
+  --subject-social-ink: #f6c177;
+  --subject-language-ink: #eb9ab5;
+  --subject-pe-ink: #ebbcba;
+  --subject-arts-ink: #d4a8e8;
+  --subject-life-ink: #cfc8a8;
+  --subject-finlit-ink: #7ab8d0;
+  --subject-elective-ink: #b4b0cc;
+}
+
+/* Dracula */
+[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --fill: #303341;
+  --fill-2: #3a3d4e;
+  --fill-3: #44475a;
+  --fg: #f8f8f2;
+  --muted: #b4b8cf;
+  --dim: #7f8bb5;
+  --line: #3a3d4e;
+  --line-strong: #44475a;
+  --line-hover: #5a5e77;
+  --accent: #bd93f9;
+  --accent-hover: #caa8fa;
+  --accent-lip: #8562c4;
+  --accent-fg: #21222c;
+  --accent-ink: #bd93f9;
+  --green: #50fa7b;
+  --yellow: #f1fa8c;
+  --orange: #ffb86c;
+  --red: #ff5555;
+  --subject-english-ink: #bd93f9;
+  --subject-math-ink: #7fe6d0;
+  --subject-science-ink: #8df0a0;
+  --subject-social-ink: #f1fa8c;
+  --subject-language-ink: #ff79c6;
+  --subject-pe-ink: #ffb86c;
+  --subject-arts-ink: #e0a0f0;
+  --subject-life-ink: #d6d6a8;
+  --subject-finlit-ink: #8be9fd;
+  --subject-elective-ink: #c8cadb;
+}
+
+/* Solarized Light */
+[data-theme="solarized-light"] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --fill: #f5eed9;
+  --fill-2: #eee8d5;
+  --fill-3: #e4ddc8;
+  --fg: #073642;
+  --muted: #586e75;
+  --dim: #93a1a1;
+  --line: #eee8d5;
+  --line-strong: #d9d2bd;
+  --line-hover: #c4bda8;
+  --accent: #1f76b5;
+  --accent-hover: #1a679f;
+  --accent-lip: #124a73;
+  --accent-fg: #ffffff;
+  --accent-ink: #1a6da8;
+  --green: #5c6c00;
+  --yellow: #8a6600;
+  --orange: #b8430f;
+  --red: #cf2b28;
+  --subject-english-ink: #5a5fb8;
+  --subject-math-ink: #1a756e;
+  --subject-science-ink: #5c6c00;
+  --subject-social-ink: #8a6600;
+  --subject-language-ink: #c22f73;
+  --subject-pe-ink: #b8430f;
+  --subject-arts-ink: #8e43a3;
+  --subject-life-ink: #6e6838;
+  --subject-finlit-ink: #1a6da8;
+  --subject-elective-ink: #586e75;
+}
+
+/*
+ * Subject fills. The default theme sets them by hand above. Every other theme tints its own page color
+ * with the subject's ink, so a new theme only has to choose the inks.
+ */
+[data-theme]:not([data-theme="dark"]) {
+  --subject-tint: 17%;
+  --subject-english: color-mix(in oklab, var(--subject-english-ink) var(--subject-tint), var(--bg));
+  --subject-math: color-mix(in oklab, var(--subject-math-ink) var(--subject-tint), var(--bg));
+  --subject-science: color-mix(in oklab, var(--subject-science-ink) var(--subject-tint), var(--bg));
+  --subject-social: color-mix(in oklab, var(--subject-social-ink) var(--subject-tint), var(--bg));
+  --subject-language: color-mix(in oklab, var(--subject-language-ink) var(--subject-tint), var(--bg));
+  --subject-pe: color-mix(in oklab, var(--subject-pe-ink) var(--subject-tint), var(--bg));
+  --subject-arts: color-mix(in oklab, var(--subject-arts-ink) var(--subject-tint), var(--bg));
+  --subject-life: color-mix(in oklab, var(--subject-life-ink) var(--subject-tint), var(--bg));
+  --subject-finlit: color-mix(in oklab, var(--subject-finlit-ink) var(--subject-tint), var(--bg));
+  --subject-elective: color-mix(in oklab, var(--subject-elective-ink) var(--subject-tint), var(--bg));
+}
+[data-theme="light"], [data-theme="latte"], [data-theme="solarized-light"] { --subject-tint: 13%; }
+/* The elective tile is the neutral one: a plain fill reads better than a gray tint. */
+[data-theme]:not([data-theme="dark"]) { --subject-elective: var(--fill-2); }
+
 @theme inline {
   --color-bg: var(--bg);
   --color-fill: var(--fill);
@@ -69,6 +483,7 @@
   --color-dim: var(--dim);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
   --color-accent-ink: var(--accent-ink);
   --color-green: var(--green);
   --color-yellow: var(--yellow);
@@ -84,7 +499,6 @@
 
 html {
   font-size: 14px;
-  color-scheme: dark;
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
   text-size-adjust: 100%;
@@ -108,7 +522,7 @@ code, .font-mono {
   font-variant-numeric: tabular-nums;
 }
 ::selection {
-  background: rgb(47 111 228 / 0.45);
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 :focus-visible {
   outline: 2px solid var(--accent-ink);
@@ -358,7 +772,7 @@ input[type="search"]::-webkit-search-decoration { appearance: none; }
   }
   @media (hover: hover) {
     .btn-danger:hover:not(:disabled) {
-      background: rgb(236 55 80 / 0.15);
+      background: color-mix(in srgb, var(--red) 15%, transparent);
     }
   }
 
@@ -491,7 +905,7 @@ input[type="search"]::-webkit-search-decoration { appearance: none; }
   .input:focus-visible {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgb(47 111 228 / 0.3);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .input[aria-invalid="true"] {
     border-color: var(--red);

@@ -74,7 +74,7 @@ function Seg<T extends string>({ label, value, options, onChange, disabled }: { 
           aria-pressed={value === o.value}
           disabled={disabled}
           onClick={() => value !== o.value && onChange(o.value)}
-          className={cn("h-8 flex-1 whitespace-nowrap rounded-[9px] px-2.5 text-[13px] font-semibold transition-colors", value === o.value ? "bg-accent text-white" : "text-muted hover:text-fg")}
+          className={cn("h-8 flex-1 whitespace-nowrap rounded-[9px] px-2.5 text-[13px] font-semibold transition-colors", value === o.value ? "bg-accent text-accent-fg" : "text-muted hover:text-fg")}
         >
           {o.label}
         </button>
@@ -173,7 +173,7 @@ function Questions({ initial, interestTags, courses, future, first, incoming, on
               type="button"
               aria-pressed={a.interests.includes(t.slug)}
               onClick={() => toggle(t.slug)}
-              className={cn("h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors", a.interests.includes(t.slug) ? "bg-accent text-white" : "bg-fill-2 text-fg hover:bg-fill-3")}
+              className={cn("h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors", a.interests.includes(t.slug) ? "bg-accent text-accent-fg" : "bg-fill-2 text-fg hover:bg-fill-3")}
             >
               {t.label}
             </button>
