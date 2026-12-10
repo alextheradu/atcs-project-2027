@@ -21,6 +21,8 @@ It cannot do anything its owner cannot do. On top of that, these stay with a per
 1. Sign in, open Settings, Security, AI agents. Name the token, pick read only or read and write, create it and copy it.
 2. Point the agent at `https://<your domain>/api/mcp` with the header `Authorization: Bearer <token>`.
 
+Keep the token private. Anyone who has it can act as its owner, subject to the access controls above.
+
 ```bash
 # Claude Code
 claude mcp add --transport http pascack https://<your domain>/api/mcp --header "Authorization: Bearer pcp_..."
